@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% set nav = "/admin/config" %}
+{% from "ui/primitives.html" import button, badge, panel, page_header, toast_slot with context %}
+{% from "ui/admin.html" import check_item %}
+{% block title %}{{ t("nav.config") }}{% endblock %}
+{% block topbar_right %}<form class="cg-top" method="post" action="/admin/config/recheck"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ button(t("cfg.recheck_all"), tone="secondary", size="sm", type="submit", short=t("cfg.recheck")) }}</form>{% endblock %}
+{% block content %}
+{% set tones = {"ok": "ok", "warn": "warn", "bad": "bad", "todo": "off", "unknown": "off"} %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("cfg.eyebrow", when=checked_at | ago), t("nav.config"), t("cfg.sub")) %}<form class="cg-hre" method="post" action="/admin/config/recheck"><input type="hidden" name="csrf_token" value="{{ csrf_token }}">{{ button(t("cfg.recheck_all"), tone="secondary", size="sm", type="submit") }}</form>{% endcall %}
+{% if saved %}{{ toast_slot(t("cfg.language_saved")) }}{% elif saved_ap %}{{ toast_slot(t("cfg.ap_saved")) }}{% endif %}
+
+<section class="cg-sum" aria-label="{{ t("common.summary") }}" data-ok="{{ counts.ok }}" data-total="{{ total }}">
+  <div class="cg-ring">
+    <svg viewBox="0 0 96 96" width="96" height="96" role="img" aria-label="{{ t("cfg.ring_label", ok=counts.ok, total=total) }}"><circle class="cg-track" cx="48" cy="48" r="40"/>{% for s in ring %}<circle class="cg-arc" data-tone="{{ s.tone }}" cx="48" cy="48" r="40" stroke-dasharray="{{ s.dash }} {{ ring_c }}" stroke-dashoffset="{{ s.offset }}" transform="rotate(-90 48 48)"/>{% endfor %}</svg>
+    <b aria-hidden="true">{{ counts.ok }}/{{ total }}</b>
+  </div>
+  <div class="cg-st">
+    <h2>{% if counts.bad %}{{ tn("cfg.sum_bad", counts.bad) }}{% elif counts.warn %}{{ tn("cfg.sum_warn", counts.warn) }}{% else %}{{ t("cfg.sum_ok") }}{% endif %}</h2>
+    <p>{% if lead %}{{ lead.title }}: {{ lead.detail }}{% else %}{{ t("cfg.sum_ok_text") }}{% endif %}</p>
+    <div class="cg-pills">
+      {{ badge(tn("cfg.pill_ok", counts.ok), "ok") }}
+      {% if counts.warn %}{{ badge(tn("cfg.pill_warn", counts.warn), "warn") }}{% endif %}
+      {% if counts.bad %}{{ badge(tn("cfg.pill_bad", counts.bad), "bad") }}{% endif %}
+      {% if counts.todo %}{{ badge(tn("cfg.pill_todo", counts.todo), "off") }}{% endif %}
+      {% if counts.unknown %}{{ badge(tn("cfg.pill_unknown", counts.unknown), "off") }}{% endif %}
+    </div>
+  </div>
+</section>
+
+<div class="cg-cols">
+  <div class="cg-stack">
+    {% for g, rows in groups %}
+    {% call panel(t("cfg.group." ~ g), t("cfg.group_note." ~ g), attrs={"data-group": g}) %}
+    <ul class="ap-checks">
+      {% for r in rows %}
+      {% set acts %}{% if r.check.guide_id and r.check.state != "ok" %}{{ button(t("cfg.how"), tone="secondary" if r.selected else "ghost", size="sm", href="/admin/config?guide=" ~ r.check.guide_id ~ "#guida") }}{% endif %}{% if r.link %}{{ button(t(r.link[1]), tone="ghost", size="sm", href=r.link[0]) }}{% endif %}{% endset %}
+      {{ check_item(r.check.state, r.title, r.detail, r.check.source_setting, acts, "check-" ~ r.check.id, r.selected) }}
+      {% endfor %}
+    </ul>
+    {% endcall %}
+    {% endfor %}
+  </div>
+
+  <div class="cg-stack">
+    {% if guide_template %}
+    {% set state_badge %}{% if selected %}{{ badge(t("cfg.state." ~ selected.check.state), tones[selected.check.state]) }}{% endif %}{% endset %}
+    <div class="cg-gp" id="guida" data-guide="{{ guide }}">
+    {% call panel(t("cfg.guide_title", name=t("cfg.guide." ~ guide)), selected.title if selected else "", state_badge) %}
+      <div class="cg-guide">
+        {% include guide_template %}
+        <form class="cg-actions" method="post" action="/admin/config/recheck">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="guide" value="{{ guide }}">
+          {{ button(t("cfg.recheck"), size="sm", type="submit") }}
+        </form>
+      </div>
+    {% endcall %}
+    </div>
+    {% endif %}
+
+    <div class="cg-lang" id="aps">
+    {% call panel(t("cfg.aps_title"), t("cfg.aps_note")) %}
+      {% if aps %}
+      <ul class="ap-checks">
+        {% for ap in aps %}
+        <li class="cg-ap" id="ap-{{ ap.id }}">
+          <form class="cg-form" method="post" action="/admin/config/aps/{{ ap.id }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <p><b>{{ ap.name or ap.nas_key }}</b>{% if ap.name %} · {{ ap.nas_key }}{% endif %}</p>
+            <p><small>{{ t("cfg.ap_meta", site=ap.site or "—", last=(ap.last_acct_at | ago), bssids=(ap.bssids | length)) }}</small></p>
+            <label class="field"><span class="lbl">{{ t("cfg.ap_name_label") }}</span><span class="box"><input type="text" name="name" value="{{ ap.name or '' }}" maxlength="64" placeholder="{{ ap.nas_key }}"></span></label>
+            <div class="cg-actions">{{ button(t("cfg.save"), size="sm", type="submit") }}</div>
+          </form>
+        </li>
+        {% endfor %}
+      </ul>
+      {% else %}
+      <p>{{ t("cfg.aps_empty") }}</p>
+      {% endif %}
+    {% endcall %}
+    </div>
+
+    <div class="cg-lang" id="language">
+    {% call panel(t("cfg.lang_title"), t("cfg.lang_note")) %}
+      <form class="cg-form" method="post" action="/admin/config/language">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="field"><span class="lbl">{{ t("cfg.lang_label") }}</span><span class="box"><select name="language">
+          {% for value in languages %}<option value="{{ value }}"{% if install_language == value %} selected{% endif %}>{{ t("account.lang_" ~ value) }}</option>{% endfor %}
+        </select></span><small>{{ t("cfg.lang_hint") }}</small></label>
+        <div class="cg-actions">{{ button(t("cfg.save"), size="sm", type="submit") }}</div>
+      </form>
+    {% endcall %}
+    </div>
+  </div>
+</div>
+</div>
+<script src="/static/share.js?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

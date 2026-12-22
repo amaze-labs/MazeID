@@ -1,0 +1,14 @@
+{# Guide: the portal's public HTTPS address (install links, OIDC redirect). #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.public_url.intro") }}</p>
+{% call step(1, t("cfg.g.public_url.s1")) %}
+<p class="cg-p">{{ t("cfg.g.public_url.s1_text") }}</p>
+{% set code %}WIFI_PUBLIC_URL=https://&lt;portal host&gt;{% endset %}
+{{ code_block(t("cfg.g.env"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(2, t("cfg.g.public_url.s2")) %}
+<p class="cg-p">{{ t("cfg.g.public_url.s2_text") }}</p>
+{% endcall %}
+{% call step(3, t("cfg.g.restart")) %}
+<p class="cg-p">{{ t("cfg.g.restart_text") }}</p>
+{% endcall %}

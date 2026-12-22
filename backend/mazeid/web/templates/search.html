@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set nav = "/search" %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import button, page_header, empty_state, badge %}
+{% block title %}{{ t("search.title") }}{% endblock %}
+{% block crumb %}<span>{{ t("search.title") }}</span>{% endblock %}
+{% block content %}
+<div class="gs-pg">
+{{ page_header(t("search.eyebrow"), t("search.title"), t("search.sub_admin") if is_admin_search else t("search.sub_user")) }}
+<form class="gs-form" role="search" action="/search" method="get">
+  <label class="gs-big">{{ icon("search", "ico ico-sm") }}<span class="sr-only">{{ t("search.label") }}</span><input type="search" name="q" value="{{ q }}" maxlength="40" placeholder="{{ t("search.placeholder_admin") if is_admin_search else t("search.placeholder_user") }}" autocomplete="off"{% if not q %} autofocus{% endif %}></label>
+  {{ button(t("search.submit"), type="submit") }}
+</form>
+{% if too_short %}
+<p class="gs-note" role="status">{{ t("search.too_short") }}</p>
+{% elif q and hits %}
+<p class="gs-note" role="status">{{ tn("search.count", hits | length) }}</p>
+<ul class="gs-results">
+  {% for h in hits %}
+  <li class="gs-row"><a href="{{ h.href }}"><span class="gs-ic">{{ icon({"device": "devices", "address": "wifi"}.get(h.kind, "user")) }}</span><span class="gs-tx"><strong>{{ h.label }}{% for b in h.badges %} {{ badge(t("search.badge." ~ b), {"revoked": "bad", "archived": "off", "replaced": "warn"}[b]) }}{% endfor %}</strong><small>{{ h.sub }}</small></span><span class="gs-kind">{{ t("search.kind_" ~ h.kind) }}</span></a></li>
+  {% endfor %}
+</ul>
+{% elif q %}
+{% call empty_state(t("search.empty_title"), t("search.empty_text")) %}{% endcall %}
+{% endif %}
+</div>
+{% endblock %}

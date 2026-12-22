@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% set nav = "/admin/auth" %}
+{% from "ui/primitives.html" import badge, notice, stat, panel, page_header, segment_group, segment, empty_state, button with context %}
+{% from "ui/admin.html" import server_row, bar_row %}
+{% from "ui/icons.html" import icon as ui_icon %}
+{% block title %}{{ t("auth.title") }}{% endblock %}
+
+{# The AuthRow: one attempt in the feed. The whole row opens the attempt (the inspector). #}
+{% macro auth_row(e, fresh=False) -%}
+<a class="au-ar" href="{{ e.href }}"{% if fresh %} data-fresh="true"{% endif %} data-id="{{ e.id }}" data-accepted="{{ "true" if e.accepted else "false" }}"><span class="au-g">{{ ui_icon(e.icon, "ico ico-sm") }}</span><span class="au-t">{{ e.time }}</span><span class="au-who"><strong>{{ e.device }}</strong><small>{{ e.owner }}</small></span><span class="au-ap"><span>{{ e.ap }}</span><small>{{ e.site }}</small></span><span class="au-res">{{ badge(e.result, "ok" if e.accepted else "bad") }}</span><span class="au-rs">{{ e.reason }}</span><span class="au-ms">{{ e.ms }}</span></a>
+{%- endmacro %}
+
+
+{% macro pct(v) %}{% set txt = (100 * v) | round(1) | string %}{{ txt.replace(".", ",") if lang == "it" else txt }}%{% endmacro %}
+{% macro level_word(state) %}{{ t("auth.state_" ~ state) }}{% endmacro %}
+
+{% block topbar_right %}<span class="au-live" data-live-badge hidden><i></i>{{ t("auth.live") }}</span>{% endblock %}
+{% block content %}
+<div class="ap-pg au-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("auth.eyebrow"), t("auth.title"), t("auth.sub")) %}
+  <div class="au-filters">
+  {% call segment_group() %}
+    {# Tablet frame: short labels ("1 h · 24 h · 7 g"); elsewhere the full ones. #}
+    {% for w in windows %}{% set wl %}<span class="au-wl">{{ t("auth.window_" ~ w) }}</span><span class="au-ws">{{ t("auth.window_short_" ~ w) }}</span>{% endset %}{{ segment(wl, link(window=w), window == w) }}{% endfor %}
+  {% endcall %}
+  {% if multisite %}
+  {% call segment_group() %}
+    {{ segment(t("admin.filter_all"), link(site=""), not site) }}
+    {% for name, label in site_labels.items() %}{{ segment(label, link(site=name), site == name) }}{% endfor %}
+  {% endcall %}
+  {% endif %}
+  </div>
+{% endcall %}
+
+<section class="ap-stats4" aria-label="{{ t("common.summary") }}">
+  {{ stat(t("auth.stat_success"), pct(s.success_rate) if s.total else "—", t("auth.stat_success_meta", accepted=s.accepted, rejected=s.rejected)) }}
+  {{ stat(t("auth.stat_time"), (s.p95 ~ " ms") if s.p95 is not none else t("common.not_available"), (t("auth.stat_time_meta", median=s.p50) if s.p50 is not none else t("auth.stat_time_none"))) }}
+  {{ stat(t("auth.stat_devices"), s.devices, t("auth.stat_devices_meta", active=active_devices)) }}
+  {% set na %}<span class="au-na">{{ t("common.not_available") }}</span>{% endset %}
+  {{ stat(t("auth.stat_cache"), na, t("auth.stat_cache_meta")) }}
+</section>
+
+{% if s.spike %}
+{% set sp = s.spike %}
+{% set who = sp.device or t("auth.serial", serial=sp.serial[:12]) %}
+{{ notice(t("auth.spike_title", start=sp.start | clock, end=sp.end | clock), t("auth.spike_text", n=sp.count, device=who, reason=reason_label(sp.reason) if sp.reason else t("reason.other")), "warn") }}
+{% endif %}
+
+{% set legend %}<span class="au-legend"><span><i class="au-k-ok"></i>{{ t("auth.accepted_pl") }}</span><span><i class="au-k-bad"></i>{{ t("auth.rejected_pl") }}</span></span>{% endset %}
+{% set scope = t("auth.window_long_" ~ window) ~ " · " ~ (site_labels.get(site, site) if site else t("auth.all_sites")) %}
+{% call panel(t("auth.chart_title_" ~ window), scope, legend) %}
+{% if not s.total %}
+<div class="ap-bd">{% call empty_state(t("auth.empty_title"), t("auth.empty_text")) %}{% endcall %}</div>
+{% else %}
+<div class="ap-bd au-chart">
+<svg class="au-svg" viewBox="0 -4 {{ 1000 }} 218" role="img" aria-label="{{ t("auth.chart_label", accepted=s.accepted, rejected=s.rejected) }}">
+  {% for y in grid %}<line class="au-grid" x1="0" x2="1000" y1="{{ y }}" y2="{{ y }}"/>{% endfor %}
+  {% for b in bars %}
+  <g>
+    <title>{{ b.start | clock }} · {{ t("auth.bar_title", accepted=b.accepted, rejected=b.rejected) }}</title>
+    {% if b.accepted %}<rect class="au-ok" style="--i:{{ loop.index0 }}" x="{{ b.x }}" y="{{ b.ok_y }}" width="{{ b.width }}" height="{{ b.ok_h }}" rx="5"/>{% endif %}
+    {% if b.rejected %}<rect class="au-bad" style="--i:{{ loop.index0 }}" x="{{ b.x }}" y="{{ b.bad_y }}" width="{{ b.width }}" height="{{ b.bad_h }}" rx="3"/>{% endif %}
+    {% if b.label %}<text class="au-ax" x="{{ b.x }}" y="208">{{ b.label }}</text>{% endif %}
+  </g>
+  {% endfor %}
+</svg>
+<table class="sr-only">
+  <caption>{{ t("auth.chart_title_" ~ window) }}</caption>
+  <thead><tr><th scope="col">{{ t("auth.col_time") }}</th><th scope="col">{{ t("auth.accepted_pl") }}</th><th scope="col">{{ t("auth.rejected_pl") }}</th></tr></thead>
+  <tbody>{% for b in bars %}<tr><th scope="row">{{ b.start | dt }}</th><td>{{ b.accepted }}</td><td>{{ b.rejected }}</td></tr>{% endfor %}</tbody>
+</table>
+</div>
+{% endif %}
+{% endcall %}
+
+<div class="au-two">
+  {% call panel(t("auth.reasons_title"), tn("auth.reasons_note", s.rejected, window=t("auth.window_long_" ~ window)) ) %}
+  <div class="ap-bd ap-stack">
+    {% set peak = s.by_reason.values() | max if s.by_reason else 0 %}
+    {% for reason, n in s.by_reason.items() | sort(attribute="1", reverse=true) %}
+    {{ bar_row(reason_label(reason), n, (100 * n / peak) | round(1) if peak else 0, "bad" if loop.index <= 2 else "warn") }}
+    {% else %}
+    <p class="ap-quiet">{{ t("auth.no_rejects") }}</p>
+    {% endfor %}
+  </div>
+  {% endcall %}
+
+  {% call panel(t("auth.chain_title"), t("auth.chain_note")) %}
+  <ul class="ap-servers">
+    {% for c in s.chain %}
+    {% if c.kind == "unknown" %}
+    {{ server_row("idle", t("auth.freeradius"), t("auth.chain_unknown_role"), "—", t("auth.col_requests"), "—", "p95", t("common.not_available")) }}
+    {% else %}
+    {% set name = c.name or t("auth.portal") %}
+    {% set parts = [t("auth.last_seen", when=c.last_seen | clock) if c.kind == "server" else t("auth.portal_role")] %}
+    {% if multisite and c.site %}{% set _ = parts.insert(0, site_labels.get(c.site, c.site)) %}{% endif %}
+    {% if c.pods %}{% set _ = parts.append(t.plural("auth.pods", c.pods)) %}{% endif %}
+    {% set role = parts | join(" · ") %}
+    {{ server_row(c.state, name, role, c.requests, t("auth.col_requests"), (c.p95 ~ " ms") if c.p95 is not none else "—", "p95", level_word(c.state)) }}
+    {% endif %}
+    {% endfor %}
+    {{ server_row("idle", t("auth.cache_title"), t("auth.cache_role"), "—", t("auth.col_requests"), "—", "p95", t("common.not_available")) }}
+  </ul>
+  {% endcall %}
+</div>
+
+{% call panel(t("auth.aps_title"), t("auth.aps_note")) %}
+{% if not s.aps %}
+<p class="ap-quiet">{{ t("auth.aps_empty") }}</p>
+{% else %}
+<div class="ap-tw">
+<table class="ap-table ap-left" data-wide>
+  <thead><tr>
+    <th scope="col">{{ t("auth.col_ap") }}</th>
+    {% if multisite %}<th scope="col">{{ t("auth.col_site") }}</th>{% endif %}
+    <th scope="col">{{ t("auth.accepted_pl") }}</th>
+    <th scope="col">{{ t("auth.rejected_pl") }}</th>
+    <th scope="col">{{ t("auth.col_success") }}</th>
+    <th scope="col">{{ t("auth.col_p95") }}</th>
+    <th scope="col">{{ t("auth.col_clients") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for ap in s.aps %}
+  <tr>
+    <td class="ap-main"><strong class="name">{{ ap.name }}</strong>{% if ap.model %}<span class="ap-sub ap-num">{{ ap.model }}</span>{% endif %}</td>
+    {% if multisite %}<td data-label="{{ t("auth.col_site") }}">{{ site_labels.get(ap.site, ap.site) if ap.site else "—" }}</td>{% endif %}
+    <td data-label="{{ t("auth.accepted_pl") }}"><span class="ap-num">{{ ap.accepted }}</span></td>
+    <td data-label="{{ t("auth.rejected_pl") }}"><span class="ap-num">{{ ap.rejected }}</span></td>
+    <td data-label="{{ t("auth.col_success") }}">{% if ap.success is none %}—{% else %}{{ badge(pct(ap.success), "ok" if ap.success >= 0.99 else "warn" if ap.success >= 0.9 else "bad") }}{% endif %}</td>
+    <td data-label="{{ t("auth.col_p95") }}"><span class="ap-num">{{ (ap.p95 ~ " ms") if ap.p95 is not none else "—" }}</span></td>
+    <td data-label="{{ t("auth.col_clients") }}"><span class="ap-num">{{ ap.clients if ap.clients is not none else t("common.not_available") }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endcall %}
+
+{% if pre.total %}
+{% call panel(t("auth.prereject.title"), t.plural("auth.prereject.total", pre.total)) %}
+<ul class="ap-quiet">
+  {% for kind, n in pre.by_kind.items() | sort(attribute="1", reverse=true) %}<li>{{ t("auth.prereject.kind." ~ kind) }} · {{ n }}</li>{% endfor %}
+</ul>
+<div class="ap-tw">
+<table class="ap-table ap-left" data-wide>
+  <thead><tr>
+    <th scope="col">{{ t("auth.prereject.col_last") }}</th>
+    <th scope="col">{{ t("auth.prereject.col_mac") }}</th>
+    <th scope="col">{{ t("auth.col_device") }}</th>
+    <th scope="col">{{ t("auth.prereject.col_kind") }}</th>
+    <th scope="col">{{ t("auth.prereject.col_count") }}</th>
+    <th scope="col">{{ t("auth.col_ap") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in pre_rows %}
+  <tr>
+    <td data-label="{{ t("auth.prereject.col_last") }}"><span class="ap-num">{{ r.last }}</span></td>
+    <td data-label="{{ t("auth.prereject.col_mac") }}"><span class="ap-num">{{ r.mac }}</span>{% if r.user_name != "—" %}<span class="ap-sub">{{ r.user_name }}</span>{% endif %}</td>
+    <td data-label="{{ t("auth.col_device") }}">{% if r.href %}<a href="{{ r.href }}">{{ r.device }}</a>{% if r.owner %}<span class="ap-sub">{{ r.owner }}</span>{% endif %}{% else %}—{% endif %}</td>
+    <td data-label="{{ t("auth.prereject.col_kind") }}">{{ r.kind }}</td>
+    <td data-label="{{ t("auth.prereject.col_count") }}"><span class="ap-num">{{ r.count }}</span></td>
+    <td data-label="{{ t("auth.col_ap") }}">{{ r.ap }}</td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endcall %}
+{% endif %}
+
+{% set feed_actions %}
+{% call segment_group() %}
+  {{ segment(t("auth.feed_all"), link(only=""), not only) }}
+  {{ segment(t("auth.feed_rejected"), link(only="rejected"), only == "rejected") }}
+{% endcall %}
+<a class="btn au-refresh" data-tone="ghost" data-size="sm" href="{{ link() }}"><span class="ico">{{ ui_icon("refresh", "ico ico-sm") }}</span><span>{{ t("auth.refresh") }}</span></a>
+{% endset %}
+{% call panel(t("auth.feed_title"), t("auth.feed_note"), feed_actions) %}
+<div class="au-wrap">
+<div class="au-fh" aria-hidden="true"><span></span><span>{{ t("auth.col_time") }}</span><span>{{ t("auth.col_device") }}</span><span>{{ t("auth.col_ap") }}</span><span>{{ t("auth.col_result") }}</span><span>{{ t("auth.col_reason") }}</span><span>{{ t("auth.col_ms") }}</span></div>
+{% for g in glyphs %}<template id="au-glyph-{{ g }}">{{ ui_icon(g, "ico ico-sm") }}</template>{% endfor %}
+<div class="au-feed" data-live-feed data-endpoint="/admin/auth/events.json" data-after="{{ after }}" data-only="{{ only }}" data-site="{{ site or "" }}" data-q="{{ q }}" data-interval="{{ poll_s * 1000 }}" data-max="{{ feed_max }}" data-accepted="{{ t("auth.accepted") }}" data-rejected="{{ t("auth.rejected") }}">
+  {% for e in feed %}{{ auth_row(e) }}{% endfor %}
+</div>
+</div>
+<p class="ap-quiet au-feed-empty"{% if feed %} hidden{% endif %}>{{ t("auth.feed_empty") }}</p>
+{% endcall %}
+</div>
+<div class="in-scrim" data-inspector hidden><aside class="in-drawer" role="dialog" aria-modal="true" aria-label="{{ t("insp.dialog") }}" tabindex="-1"></aside></div>
+<script src="/static/live.js?v={{ STATIC_VERSION }}" defer></script>
+<script src="/static/inspector.js?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

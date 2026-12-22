@@ -1,0 +1,123 @@
+name: Verify backend
+
+# Publishes nothing: it proves that the portal still works before a change lands.
+on:
+  pull_request:
+    paths:
+      - "backend/**"
+      # Read by tests/test_config.py and tests/test_ca_script.py.
+      - "docs/example.env"
+      - "scripts/**"
+      - ".github/workflows/verify-backend.yml"
+  # On main, release.yml calls this before it builds anything, so the tests run
+  # once and gate the release.
+  workflow_call: {}
+  # Weekly, so an advisory published against an unchanged lock still fails the
+  # audit below.
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch: {}
+
+concurrency:
+  # event_name: a run called by the release never cancels a scheduled one.
+  group: verify-backend-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  # uv, pinned by version and checksum (the .sha256 published with the release).
+  # The same version as in the Dockerfile.
+  UV_VERSION: "0.11.14"
+  UV_SHA256: "f3b623eb0e6141a7053d571d59a0bdc341e0f238ea8f5f0b4815ddbec9a2a296"
+
+jobs:
+  test:
+    name: Lint, tests and migration drift
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: wifi
+          POSTGRES_PASSWORD: wifi
+          POSTGRES_DB: wifi
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U wifi"
+          --health-interval 3s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The release tarball, its checksum checked: no marketplace action to
+      # pin, no install script run unread.
+      - name: Install uv
+        run: |
+          set -eu
+          tarball="uv-x86_64-unknown-linux-gnu.tar.gz"
+          dir="$RUNNER_TEMP/uv-${UV_VERSION}"
+          mkdir -p "$dir"
+          curl -fsSLo "$dir/$tarball" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/${tarball}"
+          echo "${UV_SHA256}  $dir/${tarball}" | sha256sum -c -
+          tar xzf "$dir/$tarball" -C "$dir" --strip-components=1
+          echo "$dir" >> "$GITHUB_PATH"
+
+      # --locked: a pyproject.toml change without its uv.lock fails here
+      # instead of being resolved on the fly.
+      - name: Sync dependencies
+        run: uv sync --locked
+
+      - name: Lint
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy
+
+      # The tests empty their database and refuse one whose name does not
+      # contain "test". psql runs inside the service container.
+      - name: Create the test database
+        run: |
+          docker exec "${{ job.services.postgres.id }}" \
+            psql -U wifi -d wifi -c 'CREATE DATABASE wifi_test'
+
+      - name: Run tests
+        env:
+          WIFI_DATABASE_URL: postgresql+asyncpg://wifi:wifi@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/wifi_test
+        run: uv run pytest -q
+
+      # Every migration on an empty database, then the result against
+      # models.py: fails when a model changed without a matching revision.
+      - name: Check for migration drift
+        env:
+          WIFI_ENV: dev
+          PYTHONPATH: .
+          WIFI_DATABASE_URL: postgresql+asyncpg://wifi:wifi@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/wifi
+        run: |
+          uv run alembic upgrade head
+          if ! uv run alembic check; then
+            echo "::error::models.py has changes with no Alembic revision — run: uv run alembic revision --autogenerate"
+            exit 1
+          fi
+
+      # Last, so a new advisory never hides a test result. The production
+      # dependencies exactly as locked (hashes included) against the PyPI
+      # advisory database; any known vulnerability fails. One with no fix yet,
+      # once judged, is listed here as `--ignore-vuln <ID>` with the reason.
+      - name: Audit dependencies
+        run: |
+          uv export --frozen --no-dev --no-emit-project --format requirements-txt \
+            -o "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit==2.9.0 --requirement "$RUNNER_TEMP/requirements.txt" \
+            --require-hashes --disable-pip --progress-spinner off

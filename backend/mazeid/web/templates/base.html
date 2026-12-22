@@ -1,0 +1,137 @@
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import avatar %}
+{% from "ui/shell.html" import nav_item, nav_label, sidebar, topbar, mobile_bar, tab_bar, tab_bar_item, theme_switch, search_field, search_button with context %}
+<!doctype html>
+<html lang="{{ lang }}"{% if theme != "system" %} data-theme="{{ theme }}"{% endif %}>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  {% if theme == "light" %}<meta name="theme-color" content="#f4f4f5">
+  {% elif theme == "dark" %}<meta name="theme-color" content="#09090b">
+  {% else %}<meta name="theme-color" content="#f4f4f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)">{% endif %}
+  <meta name="referrer" content="no-referrer">
+  <title>{% block title %}Wi-Fi{% endblock %} · {{ brand }}</title>
+  <link rel="icon" href="/static/favicon.svg?v={{ STATIC_VERSION }}" type="image/svg+xml">
+  <link rel="icon" href="/static/favicon-96.png?v={{ STATIC_VERSION }}" type="image/png" sizes="96x96">
+  <link rel="apple-touch-icon" href="/static/apple-touch-icon.png?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="/static/tokens.css?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="/static/style.css?v={{ STATIC_VERSION }}">
+  <script src="/static/theme.js?v={{ STATIC_VERSION }}" defer></script>
+  <script src="/static/toast.js?v={{ STATIC_VERSION }}" defer></script>
+  {% if user %}<script src="/static/modal.js?v={{ STATIC_VERSION }}" defer></script>
+  <script src="/static/search.js?v={{ STATIC_VERSION }}" defer></script>{% endif %}
+</head>
+{% set is_admin = role == "admin" %}
+{# A page that shows a server-rendered confirmation dialog sets dialog_open: the shell goes inert. #}
+{% set shell_inert = dialog_open is defined and dialog_open %}
+<body class="{{ 'has-shell' if user else 'bare' }}">
+{% if user %}
+<a class="skip" href="#main"{% if shell_inert %} inert{% endif %}>{{ t("nav.skip") }}</a>
+<div class="shell">
+  {% set footer %}
+  <div class="sb-theme">{{ theme_switch(theme, t("nav.appearance"), t("nav.theme_system"), t("nav.theme_light"), t("nav.theme_dark")) }}</div>
+  <div class="sb-me">
+    <a class="me-link" href="/account"{% if path == "/account" %} aria-current="page"{% endif %} title="{{ t("nav.account_open") }}" aria-label="{{ t("nav.account_open") }}">
+      {{ avatar(user.username[:1] | upper, user.username, user.avatar_url) }}
+      <span class="who"><strong>{{ user.username }}</strong><small>{{ t("role." ~ role_kind) }}</small></span>
+    </a>
+    {% if csrf_token %}
+    <form method="post" action="/auth/logout" class="logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="icon-button" aria-label="{{ t("nav.logout") }}" title="{{ t("nav.logout") }}">{{ icon("logout") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% endset %}
+  {% set rail_search %}{{ search_button(t("search.open"), "gs-rail") }}{% endset %}
+  {% set top_search %}{{ search_field(t("search.placeholder_admin") if is_admin else t("search.placeholder_user"), t("search.label"), t("search.shortcut"), t("search.shortcut_other")) }}{% endset %}
+  {% set bar_search %}{{ search_button(t("search.open"), "gs-mbar") }}{% endset %}
+  {% call sidebar(brand, t("brand.tagline"), t("nav.sections"), t("nav.close"), footer, shell_inert, rail_search) %}
+    {{ nav_label(t("nav.devices_label")) }}
+    <ul>
+      {{ nav_item("/devices", "devices", t("nav.my_devices"), nav_counts.mine if nav_counts else None) }}
+      {{ nav_item("/devices/new", "plus", t("nav.add")) }}
+      {{ nav_item("/password-backup", "lock", t("nav.backup")) }}
+    </ul>
+    {% if is_admin %}
+    {{ nav_label(t("nav.admin_label")) }}
+    <ul>
+      {{ nav_item("/admin", "laptop", t("nav.all_devices"), nav_counts.all if nav_counts else None) }}
+      {{ nav_item("/admin/users", "users", t("nav.users")) }}
+      {{ nav_item("/admin/sites", "pin", t("nav.sites")) }}
+      {{ nav_item("/admin/network", "signal", t("nav.network")) }}
+      {{ nav_item("/admin/auth", "activity", t("nav.auth")) }}
+      {{ nav_item("/admin/profiles", "wifi", t("nav.wifi_profiles")) }}
+      {{ nav_item("/admin/security", "shield", t("nav.security")) }}
+      {{ nav_item("/admin/ca", "cert", t("nav.ca_certs")) }}
+      {{ nav_item("/admin/config", "sliders", t("nav.config"), nav_counts.config if nav_counts and nav_counts.config else None) }}
+      {{ nav_item("/admin/audit", "list", t("nav.audit")) }}
+    </ul>
+    {% endif %}
+  {% endcall %}
+  <div class="col">
+    {{ mobile_bar(brand, user.username[:1] | upper, t("nav.account"), shell_inert, bar_search) }}
+    {% set crumb_html %}{% block crumb %}<span>{{ t("nav.admin_label") if path.startswith("/admin") else t("nav.devices_label") }}</span>{{ icon("chevron", "ico ico-sm") }}<strong>{% block crumb_page %}{{ self.title() }}{% endblock %}</strong>{% endblock %}{% endset %}
+    {% set right_html %}{% block topbar_right %}{% endblock %}{% endset %}
+    {{ topbar(crumb_html, right_html, t("nav.breadcrumb"), shell_inert, top_search) }}
+    <main class="main" id="main">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+  {% call tab_bar(t("nav.sections"), shell_inert) %}
+    {% if is_admin %}
+    {{ tab_bar_item("/devices", "devices", t("nav.mine"), (nav or path).startswith("/devices")) }}
+    {{ tab_bar_item("/admin", "laptop", t("nav.all_devices_short"), (nav or path).startswith("/admin") and not (nav or path).startswith("/admin/auth")) }}
+    {{ tab_bar_item("/admin/auth", "activity", t("nav.auth_short"), (nav or path).startswith("/admin/auth")) }}
+    {{ tab_bar_item("#nav", "more", t("nav.more")) }}
+    {% else %}
+    {{ tab_bar_item("/devices", "devices", t("nav.my_devices_short"), (nav or path) == "/devices") }}
+    {{ tab_bar_item("/devices/new", "plus", t("nav.add_short"), (nav or path) == "/devices/new") }}
+    {{ tab_bar_item("/password-backup", "lock", t("nav.backup_short"), (nav or path) == "/password-backup") }}
+    {{ tab_bar_item("/account", "user", t("nav.account"), (nav or path) == "/account") }}
+    {% endif %}
+  {% endcall %}
+</div>
+<div class="gs-scrim" id="gs-palette" hidden data-endpoint="/search.json" data-page="/search" data-empty="{{ t("search.palette_empty") }}" data-start="{{ t("search.palette_start") }}" data-error="{{ t("search.palette_error") }}" data-all="{{ t("search.see_all", q="{q}") }}" data-count-one="{{ tn("search.palette_count", 1, count="{count}") }}" data-count-other="{{ tn("search.palette_count", 2, count="{count}") }}" data-kind-device="{{ t("search.kind_device") }}" data-kind-user="{{ t("search.kind_user") }}" data-kind-address="{{ t("search.kind_address") }}">
+  <section class="gs-dialog" role="dialog" aria-modal="true" aria-labelledby="gs-title" tabindex="-1">
+    <h2 id="gs-title" class="sr-only">{{ t("search.dialog") }}</h2>
+    <div class="gs-head">
+      {{ icon("search", "ico") }}
+      {# No type="text" (the default): the boxed input[type="text"] style must not reach the palette field. #}
+      <input id="gs-q" class="gs-input" role="combobox" aria-expanded="false" aria-controls="gs-list" aria-autocomplete="list" aria-label="{{ t("search.label") }}" placeholder="{{ t("search.placeholder_admin") if is_admin else t("search.placeholder_user") }}" maxlength="40" autocomplete="off" spellcheck="false">
+      <button type="button" class="gs-close" aria-label="{{ t("search.close") }}">{{ icon("x", "ico ico-sm") }}</button>
+    </div>
+    <ul class="gs-list" id="gs-list" role="listbox" aria-label="{{ t("search.results") }}"></ul>
+    <p class="gs-msg" role="status" aria-live="polite">{{ t("search.palette_start") }}</p>
+    <p class="gs-keys" aria-hidden="true"><span><kbd>{{ t("search.key_arrows") }}</kbd> {{ t("search.key_move") }}</span><span><kbd>{{ t("search.key_enter") }}</kbd> {{ t("search.key_open") }}</span><span><kbd>{{ t("search.key_esc") }}</kbd> {{ t("search.key_close") }}</span></p>
+    <template id="gs-icon-device">{{ icon("devices", "ico") }}</template>
+    <template id="gs-icon-search">{{ icon("search", "ico") }}</template>
+    <template id="gs-icon-address">{{ icon("wifi", "ico") }}</template>
+    <template id="gs-icon-user">{{ icon("user", "ico") }}</template>
+  </section>
+</div>
+{% else %}
+<main class="bare-main">
+  <div class="bare-top">
+    <a class="sb-brand" href="/devices"><span class="sb-mark">{{ icon("mark") }}</span><span class="sb-brand-text"><strong>{{ brand }}</strong><small>{{ t("brand.tagline") }}</small></span></a>
+    {% if csrf_token %}
+    <form method="post" action="/auth/logout" class="logout">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="secondary small">{{ icon("logout") }}{{ t("nav.logout") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <div class="panel bare-card">
+    {{ self.content() }}
+  </div>
+  <nav class="bare-lang" aria-label="{{ t("lang.switch_label") }}">
+    <a href="/lang/it?next={{ path | urlencode }}" lang="it"{% if lang == "it" %} aria-current="true"{% endif %}>{{ t("account.lang_it") }}</a>
+    <span aria-hidden="true">·</span>
+    <a href="/lang/en?next={{ path | urlencode }}" lang="en"{% if lang == "en" %} aria-current="true"{% endif %}>{{ t("account.lang_en") }}</a>
+  </nav>
+</main>
+{% endif %}
+</body>
+</html>

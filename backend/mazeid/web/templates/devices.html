@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% set nav = "/devices" %}
+{% from "ui/icons.html" import icon, platform_icon %}
+{% from "ui/primitives.html" import button, stat, notice, segment_group, segment, empty_state, panel, page_header %}
+{% from "ui/devices.html" import device_card with context %}
+{% from "_confirm.html" import confirm with context %}
+{% block title %}{{ t("devices.title") }}{% endblock %}
+{% block content %}
+{% set free = cap - active_count if cap is not none else none %}
+<div class="op-pg">
+{% call page_header(now | day_month, t("devices.hello", name=user.first_name or user.username), t("devices.sub", ssid=ssid)) %}
+  {{ button(t("new.other_button"), tone="secondary", icon="link", href="/devices/send", short=t("new.other_short")) }}
+  {{ button(t("devices.add"), icon="plus", href="/devices/new", short=t("nav.add_short")) }}
+{% endcall %}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+
+<section class="op-stats" aria-label="{{ t("common.summary") }}">
+  {% if cap is none %}
+  {{ stat(t("devices.kpi_active"), active_count, t("devices.no_limit")) }}
+  {% else %}
+  {% set slots = tn("devices.free_slots", free) if free > 0 else t("devices.cap_reached") %}
+  {{ stat(t("devices.kpi_active"), active_count, slots, of=cap) }}
+  {% endif %}
+  {% if next_expiry %}
+  {% set days = next_expiry | days_until(now) %}
+  {% set when %}{% if days == 0 %}{{ t("common.today") }}{% elif days == 1 %}{{ t("common.tomorrow") }}{% else %}{{ t("common.in_days", n=days) }}{% endif %}{% endset %}
+  {{ stat(t("devices.kpi_next_expiry"), next_expiry | short_date, when) }}
+  {% else %}
+  {{ stat(t("devices.kpi_next_expiry"), "—", t("devices.no_valid_cert")) }}
+  {% endif %}
+  {{ stat(t("common.last_seen"), last_seen | ago, t("devices.across_devices")) }}
+</section>
+
+{% if attention %}{{ notice(tn("devices.attention", attention), t("devices.attention_text"), tone="warn") }}{% endif %}
+
+{% for n in stale_profiles %}{{ notice(t("devices.stale_profile.title"), t("devices.stale_profile.body", name=n.device_name, mac=n.mac or t("devices.stale_profile.unknown_address"), when=n.last_at | ago, n=n.attempts), tone="warn") }}{% endfor %}
+
+{% if not devices %}
+<div class="panel op-pad">
+  {% call empty_state(t("devices.empty_title"), t("devices.empty_text")) %}
+  {{ button(t("devices.add"), icon="plus", href="/devices/new") }}
+  {% endcall %}
+</div>
+{% else %}
+<div class="op-bar">
+  <nav aria-label="{{ t("devices.filter_label") }}">
+  {% call segment_group() %}
+    {{ segment(t("devices.filter_all"), "/devices", not filter, devices | length) }}
+    {{ segment(t("devices.filter_active"), "/devices?f=active", filter == "active", filter_counts.active) }}
+    {{ segment(t("devices.filter_renew"), "/devices?f=renew", filter == "renew", filter_counts.renew) }}
+  {% endcall %}
+  </nav>
+  <span class="op-sorted">{{ t("devices.sorted") }}</span>
+</div>
+<ul class="op-grid" aria-label="{{ t("devices.list_title") }}">
+  {% for d in shown %}
+  {{ device_card(d, states[d.id], lives[d.id], cards[d.id], profile_states.get(d.id)) }}
+  {% endfor %}
+  {% if not filter and (free is none or free > 0) %}
+  <li class="op-add-cell"><a class="op-add" href="/devices/new">
+    <span class="op-plus">{{ icon("plus") }}</span>
+    <strong>{{ t("devices.add_tile_title") }}</strong>
+    <span>{{ t("devices.add_tile_text") }}{% if free is not none %} {{ tn("devices.free_slots", free) }}.{% endif %}</span>
+  </a></li>
+  {% endif %}
+</ul>
+{% if not shown %}
+<div class="panel op-pad">{% call empty_state(t("devices.filter_empty_title"), t("devices.filter_empty_text")) %}{% endcall %}</div>
+{% endif %}
+<p class="hint">{{ t("devices.hint_html") }}</p>
+{% endif %}
+{% if links %}
+{% set link_count %}{{ links | length }}{% endset %}
+{% call panel(t("links.pending_title"), link_count) %}
+  <ul class="rows">
+    {% for l in links %}
+    <li class="row row-simple">
+      <div class="row-title">
+        <span class="row-icon">{% if l.platform %}{{ platform_icon(l.platform) }}{% else %}{{ icon("link") }}{% endif %}</span>
+        <div><strong class="name">{{ l.name }}</strong><span class="row-kind">{{ t("links.expires_at", when=l.expires_at | dt) }}</span></div>
+      </div>
+      <div class="row-actions">
+        {{ confirm("link-revoke-" ~ l.id, t("links.revoke"),
+                   t("links.revoke_title", name=l.name),
+                   t("links.revoke_text"),
+                   "/devices/links/" ~ l.id ~ "/revoke", t("links.revoke_submit"),
+                   trigger_class="danger small", submit_class="danger-solid", cancel=t("links.keep")) }}
+      </div>
+    </li>
+    {% endfor %}
+  </ul>
+{% endcall %}
+{% endif %}
+</div>
+{% endblock %}

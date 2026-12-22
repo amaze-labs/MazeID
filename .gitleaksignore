@@ -1,0 +1,13 @@
+# Reviewed findings of Gitleaks that are not secrets (.github/workflows/verify-secrets.yml).
+# file:rule:line, so the same value anywhere else still fails.
+
+# Placeholders of the tests
+backend/tests/conftest.py:generic-api-key:179
+backend/tests/test_checks.py:generic-api-key:26
+backend/tests/test_checks.py:generic-api-key:28
+
+# An interface text
+backend/mazeid/i18n/en.json:generic-api-key:1254
+
+# The characters generated passwords are made of
+backend/mazeid/web/devices.py:generic-api-key:58

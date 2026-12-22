@@ -1,0 +1,22 @@
+# PROD=<your raddb dir>: run your own eap/default/inner-tunnel/cache_wifi files unchanged. Only the addresses
+# differ: rest -> stub portal, proxy.conf -> fakeak (stands in for the RADIUS server your TTLS path proxies to, for
+# example an authentik RADIUS outpost: wifi-test / test-password -> VLAN 80). Used by run-tests.sh when PROD is set.
+services:
+  fakeak:
+    image: freeradius/freeradius-server:3.2.10-alpine
+    command: ["/opt/sbin/radiusd", "-X", "-d", "/opt/etc/raddb"]
+    volumes:
+      - ./prod-check/fakeak-users:/opt/etc/raddb/mods-config/files/authorize:ro
+      - ./prod-check/fakeak-clients.conf:/opt/etc/raddb/clients.conf:ro
+      - ./prod-check/fakeak-default:/opt/etc/raddb/sites-available/default:ro
+  freeradius:
+    environment:
+      AUTHENTIK_RADIUS_SECRET: fake-authentik-secret
+    volumes:
+      - ${PROD:?}/eap:/opt/etc/raddb/mods-available/eap:ro
+      - ${PROD:?}/default:/opt/etc/raddb/sites-available/default:ro
+      - ${PROD:?}/inner-tunnel:/opt/etc/raddb/sites-available/inner-tunnel:ro
+      - ${PROD:?}/cache_wifi:/opt/etc/raddb/mods-enabled/cache_wifi:ro
+      - ${WORK_DIR:?}/prod/rest:/opt/etc/raddb/mods-enabled/rest:ro
+      - ${WORK_DIR:?}/prod/proxy.conf:/opt/etc/raddb/proxy.conf:ro
+    depends_on: [stub, fakeak]

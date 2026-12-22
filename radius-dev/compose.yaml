@@ -1,0 +1,49 @@
+# Local tests only. WORK_DIR (generated certs, allow-list, logs) is created by run-tests.sh.
+services:
+  stub:
+    image: python:3.12-alpine
+    command: ["python", "-u", "/stub_portal.py"]
+    environment:
+      PORTAL_RADIUS_SECRET: spike-portal-secret
+    volumes:
+      - ./stub_portal.py:/stub_portal.py:ro
+      - ${WORK_DIR:?}:/work
+
+  freeradius:
+    image: freeradius/freeradius-server:3.2.10-alpine
+    # The stand-in "public" root is put into /etc/ssl/certs (hash-named file AND the bundle), like a real public CA:
+    # EAP-TLS client verification must still ignore it (tls-client has no ca_path).
+    command:
+      - sh
+      - -c
+      - |
+        cp /public-ca/root.pem /etc/ssl/certs/$$(cat /public-ca/hash).0
+        cat /public-ca/root.pem >> /etc/ssl/certs/ca-certificates.crt
+        exec /opt/sbin/radiusd -X -d /opt/etc/raddb
+    environment:
+      AP_RADIUS_SECRET: spike-ap-secret
+      PORTAL_RADIUS_SECRET: spike-portal-secret
+      # instance name for the optional "server" field; RADIUS_INSTANCE= ./run-tests.sh checks the unset/empty case
+      RADIUS_INSTANCE: ${RADIUS_INSTANCE-spike-radius-1}
+    volumes:
+      - ./raddb-overlay/clients.conf:/opt/etc/raddb/clients.conf:ro
+      - ./raddb-overlay/eap:/opt/etc/raddb/mods-available/eap:ro
+      - ./raddb-overlay/default:/opt/etc/raddb/sites-available/default:ro
+      - ./raddb-overlay/mods-enabled/rest:/opt/etc/raddb/mods-enabled/rest:ro
+      - ./raddb-overlay/mods-enabled/rest_reject:/opt/etc/raddb/mods-enabled/rest_reject:ro
+      - ./raddb-overlay/inner-tunnel:/opt/etc/raddb/sites-available/inner-tunnel:ro
+      - ${WORK_DIR:?}/server-ca:/public-ca:ro
+      - ${WORK_DIR:?}/server:/opt/etc/raddb/certs/le:ro
+      - ${WORK_DIR:?}/private-ca:/opt/etc/raddb/certs/private-ca:ro
+    expose:
+      - "1813/udp"
+    depends_on: [stub]
+
+  eapol:
+    build:
+      context: .
+      dockerfile: eapol_test.Dockerfile
+    command: ["sleep", "infinity"]
+    volumes:
+      - ${WORK_DIR:?}:/work
+    depends_on: [freeradius]

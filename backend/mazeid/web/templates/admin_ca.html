@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set nav = "/admin/ca" %}
+{% from "ui/primitives.html" import badge, kv, step, code_block, notice, panel, page_header with context %}
+{% block title %}{{ t("nav.ca") }}{% endblock %}
+{% macro days_text(n) %}{% if n is none %}{{ t("sec.not_available") }}{% elif n < 0 %}{{ t("sec.expired_days_ago", n=-n) }}{% else %}{{ tn("common.days", n) }}{% endif %}{% endmacro %}
+{# One certificate: role, subject, status, the lifetime track (how much of the validity is used),
+   fingerprint and the rows the caller adds. #}
+{% macro cert_card(c, label, tone_extra="") %}
+{% set tone = {"ok": "ok", "warn": "warn", "alarm": "bad"}.get(c.status, "off") %}
+<article class="ap-cc" data-status="{{ c.status }}">
+  <div class="top">
+    <div class="who"><span class="role">{{ label }}</span><h3>{% if c.loaded %}{{ c.subject }}{% else %}{{ t("sec.cert_not_loaded") }}{% endif %}</h3></div>
+    {{ badge(days_text(c.days_left), tone) }}
+  </div>
+  {% if c.loaded %}
+  {% set total = (c.not_after - c.not_before).total_seconds() %}
+  {% set used = [[((now - c.not_before).total_seconds() / total * 100) | round | int if total > 0 else 100, 0] | max, 100] | min %}
+  <div class="life">
+    <div class="dates"><span>{{ c.not_before | date }}</span><span>{{ c.not_after | date }}</span></div>
+    <div class="track" role="img" aria-label="{{ used }}%"><i style="width: {{ used }}%"></i></div>
+  </div>
+  <div class="rows">
+    {{ kv(t("ca.col_fingerprint"), c.fingerprint, true) }}
+    {% if c.devices is not none %}{{ kv(t("ca.col_devices"), c.devices) }}{% endif %}
+    {{ caller() if caller else "" }}
+  </div>
+  {% endif %}
+</article>
+{% endmacro %}
+{% block content %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("ca.public_only"), t("nav.ca"), t("ca.sub", when=now | dt)) %}{% endcall %}
+
+<section class="ap-certs" aria-labelledby="h-certs">
+  <h2 id="h-certs" class="sr-only">{{ t("ca.certs_title") }}</h2>
+  {{ cert_card(o.root, t("ca.role_root")) }}
+  {% call cert_card(o.issuing, t("ca.role_issuing")) %}
+    {% if o.rotation_date %}{{ kv(t("ca.rotation_recommended"), o.rotation_date | date) }}{% endif %}
+  {% endcall %}
+  {% for c in o.extra %}{{ cert_card(c, t("ca.role_extra")) }}{% endfor %}
+  {% if not o.extra %}
+  <article class="ap-cc ap-cc-empty"><div class="top"><div class="who"><span class="role">{{ t("ca.role_extra") }}</span><h3>{{ t("ca.none_title") }}</h3></div>{{ badge(t("ca.not_configured"), "off") }}</div><p>{{ t("ca.no_extra") }}</p></article>
+  {% endif %}
+  {% if o.unknown_devices %}
+  <article class="ap-cc" data-status="warn"><div class="top"><div class="who"><span class="role">{{ t("ca.role_unknown") }}</span><h3>{{ tn("ca.unknown_devices", o.unknown_devices) }}</h3></div>{{ badge(t("sec.level_warn"), "warn") }}</div></article>
+  {% endif %}
+  {{ cert_card(o.signer, t("ca.role_signer")) }}
+</section>
+<p class="ap-note">{{ t("ca.thresholds") }}</p>
+
+{% set intro %}{% if o.rotation_date %}{{ t("ca.renew_intro", date=o.rotation_date | date, end=o.issuing.not_after | date) }}{% if o.rotation_date < now %} <strong>{{ t("ca.renew_due") }}</strong>{% endif %}{% else %}{{ t("ca.renew_no_date") }}{% endif %}{% endset %}
+{% call panel(t("ca.renew_title"), intro) %}
+  <div class="ap-bd ap-steps">
+    {% call step(1, t("ca.step1_title")) %}
+      <p>{{ t("ca.step1_html", org=o.org) }}</p>
+      {{ code_block(t("ca.command_where"), o.command, t("common.copy")) }}
+      <p class="ap-hint">{{ t("ca.step1_note") }}</p>
+    {% endcall %}
+    {% call step(2, t("ca.step2_title")) %}<p>{{ t("ca.step2_html") }}</p>{% endcall %}
+    {% call step(3, t("ca.step3_title")) %}<p>{{ t("ca.step3", date=(o.retire_date | date) if o.retire_date else t("sec.not_available")) }} <strong>{{ tn("ca.step3_count", o.older_devices) }}</strong></p>{% endcall %}
+    {% call step(4, t("ca.step4_title")) %}<p>{{ t("ca.step4_html", date=(o.retire_date | date) if o.retire_date else t("sec.not_available")) }}</p>{% endcall %}
+  </div>
+{% endcall %}
+</div>
+<script src="/static/share.js?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

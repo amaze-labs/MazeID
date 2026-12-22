@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set nav = "/admin/auth" if renew else "/devices/new" %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import button, badge, notice, step, panel, toast, page_header %}
+{% block title %}{{ t("link.renew_ready_title" if renew else "link.ready_title") }}{% endblock %}
+{% block content %}
+{% set k = "link.renew_" if renew else "link." %}
+<div class="op-pg">
+{{ page_header(t("nav.admin_label") if renew else t("new.eyebrow"), t(k ~ "ready_title"), t("link.renew_sub", owner=owner.username) if renew else t("link.new_sub")) }}
+<div class="op-lcols">
+  {% set valid %}{{ badge(t("link.valid_badge"), "ok") }}{% endset %}
+  {% call panel(t(k ~ "ready_title"), t("link.ready_sub", name=link.name, when=link.expires_at | dt), valid) %}
+  <div class="op-lpad">
+    {{ notice(t("link.ready_once"), tone="warn") }}
+    {% if renew and mail %}<div data-mail="{{ mail }}">{{ notice(t("link.renew_mail_" ~ mail, owner=owner.username), tone="ok" if mail == "sent" else "info") }}</div>{% endif %}
+    <div class="cf">
+      <label class="lbl" for="install-url">{{ t("link.url_label") }}</label>
+      <div class="row"><input id="install-url" type="text" readonly value="{{ url }}" aria-describedby="url-hint"><button type="button" data-copy>{{ icon("copy", "ico ico-sm") }}<span>{{ t("common.copy") }}</span></button></div>
+      <small id="url-hint">{{ t("link.url_hint") }}</small>
+    </div>
+    <div>
+      <h4>{{ t("link.share_title") }}</h4>
+      <div class="op-lshare">
+        {{ button(t("link.share_native"), tone="secondary", icon="send", attrs={"hidden": True, "data-share": True, "data-url": url, "data-title": share_subject, "data-text": share_text}) }}
+        {{ button(t("link.share_mail"), tone="secondary", icon="mail", href=share.mailto) }}
+        {{ button(t("link.share_whatsapp"), tone="secondary", icon="chat", href=share.whatsapp, attrs={"target": "_blank", "rel": "noopener noreferrer"}) }}
+        {{ button(t("link.share_telegram"), tone="secondary", icon="send", href=share.telegram, attrs={"target": "_blank", "rel": "noopener noreferrer"}) }}
+      </div>
+    </div>
+    <p class="op-lead">{{ t("link.renew_privacy", owner=owner.username) if renew else t("link.ready_privacy") }}</p>
+  </div>
+  {% endcall %}
+  {% call panel(t("new.after_title")) %}
+  <div class="op-lpad">
+    {% set who = owner.username if owner else "" %}
+    {% call step(1, t(k ~ "how_1", device=link.name, owner=who)) %}{% endcall %}
+    {% call step(2, t(k ~ "how_2", owner=who)) %}{% endcall %}
+    {% call step(3, t(k ~ "how_3")) %}{% endcall %}
+    {% if renew %}
+    <div class="op-lfoot">{{ button(t("link.renew_to_auth"), tone="secondary", href="/admin/auth") }}</div>
+    {% else %}
+    <div class="op-lfoot">{{ button(t("link.another"), tone="secondary", href="/devices/send") }}{{ button(t("common.back_to_devices"), tone="ghost", href="/devices") }}</div>
+    {% endif %}
+  </div>
+  {% endcall %}
+</div>
+<div class="op-toast-slot" data-copy-toast hidden>{{ toast(t("link.copied")) }}</div>
+</div>
+<script src="/static/share.js?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

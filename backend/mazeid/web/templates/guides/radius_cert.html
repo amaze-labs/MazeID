@@ -1,0 +1,15 @@
+{# Guide: let the portal read the RADIUS server's public certificate (WIFI_RADIUS_SERVER_CERT_PATH). #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.radius_cert.intro") }}</p>
+{% call step(1, t("cfg.g.radius_cert.s1")) %}
+<p class="cg-p">{{ t("cfg.g.radius_cert.s1_text") }}</p>
+{{ copy_field(t("cfg.g.radius_cert.name"), g.radius_server_name, action=t("common.copy")) }}
+{% endcall %}
+{% call step(2, t("cfg.g.radius_cert.s2")) %}
+<p class="cg-p">{{ t("cfg.g.radius_cert.s2_text") }}</p>
+{% set code %}WIFI_RADIUS_SERVER_CERT_PATH=/radius-cert/tls.crt{% endset %}
+{{ code_block(t("cfg.g.env"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(3, t("cfg.g.radius_cert.s3")) %}
+<p class="cg-p">{{ t("cfg.g.radius_cert.s3_text") }}</p>
+{% endcall %}

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% set nav = "/admin" %}
+{% from "ui/primitives.html" import button, empty_state, panel, page_header %}
+{% block title %}{{ device.name }}{% endblock %}
+{% block content %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label"), device.name, t("admin.device.sub", owner=owner)) %}
+  {{ button(t("admin.device.back"), tone="secondary", href="/admin#device-" ~ device.id) }}
+{% endcall %}
+
+{% call panel(t("admin.device.now")) %}
+  <p class="presence" data-state="{{ p.state }}">
+    {% if p.state == "connected" %}<strong class="pstate ok">● {{ t("devices.presence.connected") }}</strong>
+    {% elif p.state == "stale" %}<strong class="pstate warn">◐ {{ t("devices.presence.stale") }}</strong>
+    {% elif p.state == "not_connected" %}<strong class="pstate off">○ {{ t("devices.presence.not_connected") }}</strong>{% if p.last_seen %} <span class="muted">· {{ t("devices.presence.last_seen", when=p.last_seen | ago) }}</span>{% endif %}
+    {% else %}<strong class="pstate off">? {{ t("devices.presence.unknown") }}</strong> <span class="muted">({{ t("devices.presence.unknown_hint") }})</span>{% endif %}
+    {% if p.state in ("connected", "stale") %}
+    <span class="pdetail">{{ [t("devices.presence.since", time=p.since | dt) if p.since, p.ap, t("devices.presence.address", mac=p.mac) if p.mac, t("devices.presence.ip", ip=p.ip) if p.ip] | select | join(" · ") }}</span>
+    {% if p.private_mac %}<span class="phint">{{ t("devices.presence.private") }}</span>{% endif %}
+    {% if p.new_address %}<span class="phint warn">{{ t("devices.presence.new_address") }}</span>{% endif %}
+    {% if p.source == "controller" %}<span class="phint">{{ t("devices.presence.from_controller") }}</span>{% endif %}
+    {% endif %}
+    {% if p.host_name or p.model %}<span class="muted">{{ t("devices.presence.reported") }}: {{ [p.host_name, p.model] | select | join(" · ") }}</span>{% endif %}
+  </p>
+{% endcall %}
+
+{% call panel(t("admin.device.sessions_title"), t("admin.device.sessions_note")) %}
+{% if not sessions %}
+<p class="ap-quiet">{{ t("admin.device.sessions_empty") }}</p>
+{% else %}
+<div class="ap-tw">
+<table class="ap-table ap-left" data-wide>
+  <thead><tr>
+    <th scope="col">{{ t("admin.device.col_ap") }}</th>
+    <th scope="col">{{ t("admin.device.col_start") }}</th>
+    <th scope="col">{{ t("admin.device.col_duration") }}</th>
+    <th scope="col">{{ t("admin.device.col_address") }}</th>
+    <th scope="col">IP</th>
+    <th scope="col">{{ t("admin.device.col_data") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for s in sessions %}
+  <tr>
+    <td class="ap-main"><strong class="name">{{ s.ap }}</strong></td>
+    <td data-label="{{ t("admin.device.col_start") }}">{{ s.started | dt }}</td>
+    <td data-label="{{ t("admin.device.col_duration") }}"><span class="ap-num">{% if s.minutes >= 60 %}{{ t("admin.device.hours_min", h=s.minutes // 60, m=s.minutes % 60) }}{% else %}{{ t("admin.device.min", m=s.minutes) }}{% endif %}</span>{% if s.open %} <span class="muted">{{ t("admin.device.open") }}</span>{% endif %}</td>
+    <td data-label="{{ t("admin.device.col_address") }}"><span class="ap-num">{{ s.mac or "—" }}</span>{% if s.private %} <span class="muted">{{ t("devices.presence.private") }}</span>{% endif %}</td>
+    <td data-label="IP"><span class="ap-num">{{ s.ip or "—" }}</span></td>
+    <td data-label="{{ t("admin.device.col_data") }}"><span class="ap-num">{{ s.data }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endcall %}
+
+{% call panel(t("admin.device.rejects_title"), t("admin.device.rejects_note")) %}
+{% if not rejects %}
+<p class="ap-quiet">{{ t("admin.device.rejects_empty") }}</p>
+{% else %}
+<div class="ap-tw">
+<table class="ap-table ap-left" data-wide>
+  <thead><tr>
+    <th scope="col">{{ t("auth.prereject.col_last") }}</th>
+    <th scope="col">{{ t("auth.prereject.col_mac") }}</th>
+    <th scope="col">{{ t("auth.prereject.col_kind") }}</th>
+    <th scope="col">{{ t("auth.prereject.col_count") }}</th>
+  </tr></thead>
+  <tbody>
+  {% for r in rejects %}
+  <tr>
+    <td data-label="{{ t("auth.prereject.col_last") }}">{{ r.last_at | dt }}</td>
+    <td data-label="{{ t("auth.prereject.col_mac") }}"><span class="ap-num">{{ r.mac or "—" }}</span></td>
+    <td data-label="{{ t("auth.prereject.col_kind") }}">{{ r.kind }}</td>
+    <td data-label="{{ t("auth.prereject.col_count") }}"><span class="ap-num">{{ r.count }}</span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endcall %}
+</div>
+{% endblock %}

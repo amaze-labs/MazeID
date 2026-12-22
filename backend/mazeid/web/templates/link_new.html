@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set nav = "/devices/new" %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import button, field, option_card, notice, step, page_header %}
+{% block title %}{{ t("link.new_title") }}{% endblock %}
+{% block content %}
+<div class="op-pg">
+{{ page_header(t("new.eyebrow"), t("link.new_title"), t("link.new_sub")) }}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+<div class="op-cols">
+  <form method="post" action="/devices/send" class="op-formcard">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {{ field(t("new.name_label"), "name", name, t("new.name_hint"), attrs={"id": "name", "maxlength": 40, "required": True, "autocomplete": "off", "placeholder": t("new.name_placeholder", name=user.first_name or t("new.example_first_name"))}) }}
+    <fieldset class="op-sec">
+      <legend>{{ t("new.type") }}</legend>
+      <div class="op-types">
+        {{ option_card(t("link.platform_auto"), t("link.opt_auto"), "platform", "", not selected) }}
+        {% for p, label in PLATFORM_LABELS.items() %}
+        {{ option_card(label, t("new.opt_" ~ p.value), "platform", p.value, selected == p) }}
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="op-foot">
+      {{ button(t("link.new_submit"), icon="send", type="submit") }}
+    </div>
+  </form>
+  <aside class="op-side">
+    <div class="card op-side-card">
+      <h2>{{ t("new.after_title") }}</h2>
+      {% call step(1, t("link.how_1")) %}{% endcall %}
+      {% call step(2, t("link.how_2")) %}{% endcall %}
+      {% call step(3, t("link.how_3")) %}{% endcall %}
+      {{ notice(t("link.why_link", hours=24)) }}
+    </div>
+  </aside>
+</div>
+</div>
+{% endblock %}

@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% set nav = "/admin/security" %}
+{% from "ui/primitives.html" import button, badge, notice, stat, panel, page_header with context %}
+{% from "ui/admin.html" import check_item, server_row, bar_row %}
+{% from "_site_filter.html" import site_filter with context %}
+{% block title %}{{ t("nav.security") }}{% endblock %}
+{% macro short_serial(s) %}<code title="{{ t("sec.serial_title") }}">{{ s[:12] }}{% if s | length > 12 %}…{% endif %}</code>{% endmacro %}
+{% macro level_word(level) %}{{ t("sec.level_" ~ level) }}{% endmacro %}
+{% macro days_text(n) %}{% if n is none %}{{ t("sec.not_available") }}{% elif n < 0 %}{{ t("sec.expired_days_ago", n=-n) }}{% else %}{{ tn("common.days", n) }}{% endif %}{% endmacro %}
+{# A detail section: a panel with its anchor id (the findings link here), a note and a count. #}
+{% macro section(id, title, note, count) %}
+<div class="ap-sec" id="{{ id }}">
+{% set count_html %}<span class="ap-count">{{ count }}</span>{% endset %}
+{% set body = caller %}
+{% call panel(title, note, count_html) %}{{ body() }}{% endcall %}
+</div>
+{% endmacro %}
+{% block topbar_right %}{% if r.findings %}{{ badge(tn("sec.top_attention", r.findings | length), "warn") }}{% else %}{{ badge(t("sec.top_clear"), "ok") }}{% endif %}{% endblock %}
+{% block content %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("sec.last_7d"), t("nav.security"), t("sec.sub", when=now | dt)) %}{% endcall %}
+
+{% if multisite %}
+{{ site_filter("/admin/security", r.site, r.site_counts()) }}
+{% if r.site %}{{ notice(t("sec.site_note", site=site_labels.get(r.site, r.site))) }}{% endif %}
+{% endif %}
+
+<section class="ap-stats3" aria-label="{{ t("common.summary") }}">
+  {{ stat(t("sec.shared_title"), r.shared_certs | length, t("sec.stat_shared_meta")) }}
+  {{ stat(t("sec.unknown_title"), r.unknown_week, t("sec.unknown_count", day=r.unknown_day, week=r.unknown_week)) }}
+  {{ stat(t("sec.links_title"), r.links.created, t("sec.links_meta", used=r.links.used, expired=r.links.expired_unused)) }}
+</section>
+
+<div class="ap-sec-grid">
+<section class="ap-col">
+  {% call panel(t("sec.findings_title"), t("sec.findings_note")) %}
+  <ul class="ap-checks">
+    {% for level, key, count, anchor in r.findings %}
+    {% set go %}{{ button(t("sec.finding_go"), tone="ghost", size="sm", href="#" ~ anchor) }}{% endset %}
+    {{ check_item(level, t("sec.finding." ~ key), tn("sec.finding_n", count), actions=go) }}
+    {% else %}
+    {{ check_item("ok", t("sec.nothing_to_report"), "") }}
+    {% endfor %}
+  </ul>
+  {% endcall %}
+
+  {% call panel(t("sec.joins_title"), t("sec.reasons_caption")) %}
+  <div class="ap-bd ap-stack">
+    {% for label, s in ((t("sec.last_24h"), r.day), (t("sec.last_7d"), r.week)) %}
+    {% set pct = (100 * s.accepted / s.total) | round(1) if s.total else 0 %}
+    {{ bar_row(label, t("sec.join_line_html", accepted=s.accepted, rejected=s.rejected, bad=" bad-text" if s.rejected else ""), pct, "warn" if s.rejected else "ok") }}
+    {% endfor %}
+    {% set max_week = r.week.by_reason.values() | max if r.week.by_reason else 0 %}
+    <div class="ap-reasons">
+      {% for reason, n in r.week.by_reason.items() %}
+      {{ bar_row(reason_label(reason), t("sec.reason_value", day=r.day.by_reason.get(reason, 0), week=n), (100 * n / max_week) | round(1) if max_week else 0, "bad") }}
+      {% endfor %}
+    </div>
+  </div>
+  {% endcall %}
+
+</section>
+
+<div class="ap-col">
+  {% set sync_level = r.sync.level(now) %}
+  {% set ca_days = r.ca.days(now) %}
+  {% set signer_days = r.signer.days(now) %}
+  {% set sync_detail %}{% if r.sync.users == 0 %}{{ t("sec.sync_no_users") }}{% elif r.sync.oldest is none %}{{ t("sec.sync_none_synced") }}{% else %}{{ t("sec.sync_oldest", when=r.sync.oldest | dt) }}{% endif %}{% if r.sync.never %} {{ tn("sec.sync_never", r.sync.never) }}{% endif %} {{ t("sec.sync_rule") }}{% endset %}
+  {% call panel(t("sec.health_title")) %}
+  <ul class="ap-servers">
+    {{ server_row(sync_level, t("sec.sync_title"), sync_detail, r.sync.users, t("sec.col_user"), r.sync.never, t("sec.sync_never_label"), level_word(sync_level)) }}
+    {{ server_row(r.ca.level(now), t("sec.ca_title"), (t("sec.ca_detail", date=r.ca.not_after | date) if r.ca.not_after else t("sec.cert_not_loaded")), days_text(ca_days), t("ca.col_left"), "", "", level_word(r.ca.level(now))) }}
+    {{ server_row(r.signer.level(now), t("sec.signer_title"), (t("sec.signer_detail", date=r.signer.not_after | date) if r.signer.not_after else t("sec.cert_not_loaded")), days_text(signer_days), t("ca.col_left"), "", "", level_word(r.signer.level(now))) }}
+  </ul>
+  {% endcall %}
+
+  {% if multisite %}
+  <div class="ap-sec" id="siti">
+  {% call panel(t("sec.by_site_title"), t("sec.last_7d")) %}
+    <div class="ap-bd ap-stack">
+      {% for s in r.by_site %}
+      <div class="ap-sitebars">
+        <strong>{{ site_labels.get(s.site, s.site) }}</strong>
+        {% for label, pair in ((t("sec.col_24h"), s.day), (t("sec.col_7d"), s.week)) %}
+        {% set total = pair[0] + pair[1] %}
+        {{ bar_row(label, t("sec.join_line_html", accepted=pair[0], rejected=pair[1], bad=" bad-text" if pair[1] else ""), (100 * pair[0] / total) | round(1) if total else 0, "warn" if pair[1] else "ok") }}
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+  {% endcall %}
+  </div>
+  {% endif %}
+</div>
+</div>
+
+{% call section("revocati", t("sec.revoked_title"), t("sec.revoked_note"), r.bad_cert_attempts | length) %}
+  {% if r.bad_cert_attempts %}
+  <div class="ap-tw"><table class="ap-table">
+    <thead><tr><th scope="col">{{ t("sec.col_when") }}</th><th scope="col">{{ t("admin.col_device") }}</th><th scope="col">{{ t("sec.col_reason") }}</th><th scope="col">{{ t("sec.col_mac") }}</th><th scope="col">{{ t("sec.col_ap") }}</th></tr></thead>
+    <tbody>
+    {% for a in r.bad_cert_attempts %}
+    <tr>
+      <td data-label="{{ t("sec.col_when") }}" class="ap-nowrap">{{ a.at | dt }}</td>
+      <td class="ap-main"><div class="ap-who"><div><strong class="name">{{ a.device_name or "—" }}</strong><span class="ap-sub">{{ a.owner or "—" }}</span></div></div></td>
+      <td data-label="{{ t("sec.col_reason") }}">{{ badge(reason_label(a.reason), "bad") }}</td>
+      <td data-label="{{ t("sec.col_mac") }}"><code>{{ a.mac or "—" }}</code></td>
+      <td data-label="{{ t("sec.col_ap") }}">{{ a.ap or "—" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-quiet">{{ t("sec.no_attempts") }}</p>{% endif %}
+{% endcall %}
+
+{% call section("sconosciuti", t("sec.unknown_title"), t("sec.unknown_note"), t("sec.unknown_count", day=r.unknown_day, week=r.unknown_week)) %}
+  {% if r.unknown_attempts %}
+  <div class="ap-tw"><table class="ap-table">
+    <thead><tr><th scope="col">{{ t("sec.col_when") }}</th><th scope="col">{{ t("sec.col_serial") }}</th><th scope="col">{{ t("sec.col_mac") }}</th><th scope="col">{{ t("sec.col_ap") }}</th></tr></thead>
+    <tbody>
+    {% for a in r.unknown_attempts %}
+    <tr>
+      <td data-label="{{ t("sec.col_when") }}" class="ap-nowrap">{{ a.at | dt }}</td>
+      <td data-label="{{ t("sec.col_serial") }}">{{ short_serial(a.serial) }}</td>
+      <td data-label="{{ t("sec.col_mac") }}"><code>{{ a.mac or "—" }}</code></td>
+      <td data-label="{{ t("sec.col_ap") }}">{{ a.ap or "—" }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-quiet">{{ t("sec.no_attempts") }}</p>{% endif %}
+{% endcall %}
+
+{% call section("link", t("sec.links_title"), t("sec.links_note"), t("sec.last_7d")) %}
+  <div class="ap-bd ap-stack">
+    <div class="ap-stats4">
+      {{ stat(t("sec.links_created"), r.links.created, "") }}
+      {{ stat(t("sec.links_used"), r.links.used, "") }}
+      {{ stat(t("sec.links_expired"), r.links.expired_unused, "") }}
+      {% set wu %}{% if r.links.wrong_user %}<span class="ap-warn-num">{{ r.links.wrong_user }}</span>{% else %}0{% endif %}{% endset %}
+      {{ stat(t("sec.links_wrong_user"), wu, "") }}
+    </div>
+    <h3 class="ap-sub-title">{{ t("sec.links_wrong_user_title") }}</h3>
+  </div>
+  {% if r.link_wrong_user %}
+  <div class="ap-tw"><table class="ap-table">
+    <thead><tr><th scope="col">{{ t("sec.col_when") }}</th><th scope="col">{{ t("sec.links_col_opened_by") }}</th><th scope="col">{{ t("sec.links_col_link") }}</th></tr></thead>
+    <tbody>
+    {% for a in r.link_wrong_user %}
+    <tr>
+      <td data-label="{{ t("sec.col_when") }}" class="ap-nowrap">{{ a.at | dt }}</td>
+      <td class="ap-main"><div class="ap-who"><div><strong class="name">{{ a.user or "—" }}</strong></div></div></td>
+      <td data-label="{{ t("sec.links_col_link") }}">{{ a.link_name or "—" }} <span class="ap-dim">· {{ a.owner or "—" }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-quiet">{{ t("sec.no_attempts") }}</p>{% endif %}
+{% endcall %}
+
+{% call section("copie", t("sec.shared_title"), t("sec.shared_note"), r.shared_certs | length) %}
+  {% if r.shared_certs %}
+  <ul class="ap-shared">
+    {% for s in r.shared_certs %}
+    <li>
+      <div><a class="name" href="/admin#device-{{ s.device_id }}">{{ s.device_name }}</a><span class="ap-sub">{{ t("sec.shared_owner_line", owner=s.owner, when=s.last_at | dt) }}</span></div>
+      <p class="ap-chips">{% for m in s.macs %}{{ badge(m, "off") }}{% endfor %}</p>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}<p class="ap-quiet">{{ t("sec.shared_none") }}</p>{% endif %}
+{% endcall %}
+
+{% call section("inattivi", t("sec.dormant_title"), t("sec.dormant_note"), r.dormant | length) %}
+  {% if r.dormant %}
+  <div class="ap-tw"><table class="ap-table">
+    <thead><tr><th scope="col">{{ t("admin.col_device") }}</th><th scope="col">{{ t("common.last_seen") }}</th><th scope="col">{{ t("common.created") }}</th></tr></thead>
+    <tbody>
+    {% for d in r.dormant %}
+    <tr>
+      <td class="ap-main"><div class="ap-who"><div><a class="name" href="/admin#device-{{ d.id }}">{{ d.name }}</a><span class="ap-sub">{{ d.owner }}</span></div></div></td>
+      <td data-label="{{ t("common.last_seen") }}">{{ d.last_seen_at | dt }}</td>
+      <td data-label="{{ t("common.created") }}">{{ d.created_at | date }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-quiet">{{ t("sec.dormant_none") }}</p>{% endif %}
+{% endcall %}
+
+{% call section("utenti", t("sec.orphans_title"), t("sec.orphans_note"), r.orphans | length) %}
+  {% if r.orphans %}
+  <div class="ap-tw"><table class="ap-table">
+    <thead><tr><th scope="col">{{ t("sec.col_user") }}</th><th scope="col">{{ t("sec.col_reason") }}</th><th scope="col" class="num-col">{{ t("devices.kpi_active") }}</th></tr></thead>
+    <tbody>
+    {% for o in r.orphans %}
+    <tr>
+      <td class="ap-main"><div class="ap-who"><div><strong class="name">{{ o.username }}</strong></div></div></td>
+      <td data-label="{{ t("sec.col_reason") }}">{{ badge(t("sec.orphan." ~ o.reason), "warn") }}</td>
+      <td data-label="{{ t("devices.kpi_active") }}" class="num-col">{{ o.active_devices }}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-quiet">{{ t("sec.nobody") }}</p>{% endif %}
+{% endcall %}
+
+{% call section("deroghe", t("sec.overrides_title"), t("sec.overrides_note"), r.overrides | length) %}
+  {% if r.overrides %}
+  <div class="ap-tw"><table class="ap-table">
+    <thead><tr><th scope="col">{{ t("admin.col_device") }}</th><th scope="col">{{ t("sec.col_device_vlan") }}</th><th scope="col">{{ t("sec.col_group_vlan") }}</th></tr></thead>
+    <tbody>
+    {% for d in r.overrides %}
+    <tr>
+      <td class="ap-main"><div class="ap-who"><div><a class="name" href="/admin#device-{{ d.id }}">{{ d.name }}</a><span class="ap-sub">{{ d.owner }}</span></div></div></td>
+      <td data-label="{{ t("sec.col_device_vlan") }}"><span class="ap-num">{{ d.vlan_override | vlan(vlan_labels) }}</span></td>
+      <td data-label="{{ t("sec.col_group_vlan") }}"><span class="ap-num">{{ d.group_vlan | vlan(vlan_labels) }}</span></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}<p class="ap-quiet">{{ t("sec.overrides_none") }}</p>{% endif %}
+{% endcall %}
+</div>
+{% endblock %}

@@ -1,0 +1,74 @@
+server default {
+listen {
+	type = auth
+	ipaddr = *
+	port = 1812
+}
+listen {
+	type = acct
+	ipaddr = *
+	port = 1813
+}
+authorize {
+	filter_username
+	preprocess
+	# 'updated = return' is stock; without it every on-going EAP packet (Nak, TLS handshake) falls into 'reject'
+	eap {
+		ok = return
+		updated = return
+	}
+	reject
+}
+authenticate {
+	eap
+}
+# Accounting from the APs, forwarded to the portal (connected state). Best effort: the section always ends 'ok', so
+# the AP gets its Accounting-Response even when the portal is down (the portal call is bounded by timeout = 0.5).
+accounting {
+	update control {
+		&REST-HTTP-Header := "X-Radius-Secret: $ENV{PORTAL_RADIUS_SECRET}"
+	}
+	rest {
+		fail = 1
+		invalid = 1
+		ok = return
+	}
+	ok
+}
+post-auth {
+	# EAP-TLS: identity is the client certificate, never the outer User-Name. Ask the portal on every join.
+	# Fail closed: anything but a 200 carrying a VLAN is a reject (403 = userlock, timeout/5xx = fail).
+	if (&EAP-Type == TLS) {
+		update control {
+			&REST-HTTP-Header := "X-Radius-Secret: $ENV{PORTAL_RADIUS_SECRET}"
+		}
+		rest
+		if (!&reply:Tunnel-Private-Group-Id) {
+			reject
+		}
+	}
+	# TTLS/PAP path (if your inner server returns VLAN attributes, copy them out of the tunnel here)
+	update {
+		&reply: += &session-state:
+	}
+	Post-Auth-Type REJECT {
+		# EAP-TLS handshake failures: tell the portal (best effort). Whatever rest_reject returns, the reject reply and
+		# the reject_delay stay as they are (every code is mapped to 'return' by the override, then 'ok' resets it).
+		if (&EAP-Type == TLS) {
+			update control {
+				&REST-HTTP-Header := "X-Radius-Secret: $ENV{PORTAL_RADIUS_SECRET}"
+			}
+			rest_reject {
+				fail = 1
+				invalid = 1
+				reject = 1
+				ok = return
+			}
+			ok
+		}
+		attr_filter.access_reject
+		eap
+		remove_reply_message_if_eap
+	}
+}
+}

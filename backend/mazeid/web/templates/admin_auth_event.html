@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% set nav = "/admin/auth" %}
+{% block title %}{{ t("insp.page_title") }}{% endblock %}
+{% block content %}
+<div class="ap-pg in-page">
+  <p class="in-back"><a href="/admin/auth">{{ t("insp.back") }}</a></p>
+  <div class="in-card">{% include "_auth_inspector.html" %}</div>
+</div>
+<script src="/static/inspector.js?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

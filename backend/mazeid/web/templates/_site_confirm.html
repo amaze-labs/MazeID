@@ -1,0 +1,7 @@
+{% from "ui/admin.html" import confirm_dialog with context %}
+{# The confirmation of a site change with consequences (server side, no JavaScript): the Dialog
+   over a scrim with the impact sentences and a form that resubmits the same values with
+   confirm=1. Nothing is saved yet. #}
+{% macro impact_panel(p) %}
+{{ confirm_dialog(t("site.confirm_title"), p.lines, p.action, p.fields, p.submit, "/admin/sites") }}
+{% endmacro %}

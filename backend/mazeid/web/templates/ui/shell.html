@@ -1,0 +1,66 @@
+{# MazeID app shell macros. Markup mirrors the design components (Sidebar, NavItem, NavLabel, Topbar,
+   MobileBar, TabBar, TabBarItem, ThemeSwitch). One markup for every width: style.css shows the
+   sidebar from 1200 px, the 72 px icon rail from 768 px, the phone bars below that.
+   Import with context: nav_item reads `nav` and `path` to mark the current page. #}
+{% from "ui/icons.html" import icon as ui_icon %}
+{% from "ui/primitives.html" import avatar %}
+
+{% macro nav_label(label) -%}
+<p class="nav-label">{{ label }}</p>
+{%- endmacro %}
+
+{# The <a> keeps exactly href, class and aria-current (title and anything else after them). #}
+{% macro nav_item(href, icon, label, count=None) -%}
+<li><a href="{{ href }}" class="nav-item"{% if (nav or path) == href %} aria-current="page"{% endif %} title="{{ label }}">{{ ui_icon(icon) }}<span class="lbl">{{ label }}</span>{% if count is not none %}<span class="n">{{ count }}</span>{% endif %}</a></li>
+{%- endmacro %}
+
+{% macro theme_switch(current, label, system, light, dark) -%}
+<div class="theme-switch" role="group" aria-label="{{ label }}" data-value="{{ current }}" hidden>
+{%- for choice, ico, text in (("system", "monitor", system), ("light", "sun", light), ("dark", "moon", dark)) %}
+<button type="button" class="ts-opt" data-theme-choice="{{ choice }}" title="{{ text }}" aria-pressed="{{ 'true' if current == choice else 'false' }}">{{ ui_icon(ico, "ico ico-sm") }}<span>{{ text }}</span></button>
+{%- endfor %}
+</div>
+{%- endmacro %}
+
+{# The call body is the navigation (nav_label / <ul> of nav_item); `footer` is pre-rendered markup
+   (theme switch and user chip). id="nav" is the target of the phone "more" tab. #}
+{% macro sidebar(brand, tagline, label, close, footer, inert=False, search="") -%}
+<aside class="sb" id="nav"{% if inert %} inert{% endif %}>
+  <a class="sb-brand" href="/devices"><span class="sb-mark">{{ ui_icon("mark") }}</span><span class="sb-brand-text"><strong>{{ brand }}</strong><small>{{ tagline }}</small></span></a>
+  <a class="sb-close" href="#main">{{ ui_icon("x") }}<span class="sr-only">{{ close }}</span></a>
+  {{ search }}
+  <nav class="sb-nav" aria-label="{{ label }}">{{ caller() }}</nav>
+  {{ footer }}
+</aside>
+{%- endmacro %}
+
+{# `crumb`, `search` and `right` are pre-rendered markup (`search` is the Search component field, shown from
+   1200 px; the topbar is hidden below that). `inert`: a no-JS dialog
+   is open (the page asks for a confirmation), the shell around it must not take focus or clicks. #}
+{% macro topbar(crumb, right, label, inert=False, search="") -%}
+<div class="topbar"{% if inert %} inert{% endif %}><nav class="crumb" aria-label="{{ label }}">{{ crumb }}</nav>{{ search }}<div class="topbar-right">{{ right }}</div></div>
+{%- endmacro %}
+
+{# Search component: magnifier, field, shortcut hint. Without JavaScript it is a GET form to /search;
+   with JavaScript focusing it opens the palette (static/search.js). #}
+{% macro search_field(placeholder, label, shortcut, shortcut_other) -%}
+<form class="gs-se" role="search" action="/search" method="get"><label>{{ ui_icon("search", "ico ico-sm") }}<span class="sr-only">{{ label }}</span><input type="search" name="q" maxlength="40" placeholder="{{ placeholder }}" autocomplete="off" data-gs-open></label><kbd data-mac="{{ shortcut }}" data-other="{{ shortcut_other }}" aria-hidden="true">{{ shortcut }}</kbd></form>
+{%- endmacro %}
+
+{# The same entry as an icon: in the 72 px rail (768-1199 px, where the topbar is hidden) and in
+   the phone bar. A link to /search that the palette script takes over. #}
+{% macro search_button(label, cls) -%}
+<a class="{{ cls }}" href="/search" data-gs-open title="{{ label }}" aria-label="{{ label }}">{{ ui_icon("search", "ico") }}</a>
+{%- endmacro %}
+
+{% macro mobile_bar(brand, initial, account, inert=False, search="") -%}
+<div class="mbar"{% if inert %} inert{% endif %}><span class="sb-mark">{{ ui_icon("mark") }}</span><strong>{{ brand }}</strong>{{ search }}<a href="/account" class="mbar-me" aria-label="{{ account }}">{{ avatar(initial) }}</a></div>
+{%- endmacro %}
+
+{% macro tab_bar_item(href, icon, label, active=False) -%}
+<a href="{{ href }}" class="tab-item"{% if active %} aria-current="page"{% endif %}><span class="tab-ic">{{ ui_icon(icon, "ico ico-lg") }}</span><span>{{ label }}</span></a>
+{%- endmacro %}
+
+{% macro tab_bar(label, inert=False) -%}
+<nav class="tbar" aria-label="{{ label }}"{% if inert %} inert{% endif %}>{{ caller() }}</nav>
+{%- endmacro %}

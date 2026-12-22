@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set nav = "/admin/network" %}
+{% from "ui/primitives.html" import badge, notice, empty_state, panel, page_header with context %}
+{% block title %}{{ t("network.title") }}{% endblock %}
+{% block content %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("common.read_only"), t("network.title"), t("network.sub")) %}{% endcall %}
+{% if synced_at is none %}
+<div class="panel ap-pad">{% call empty_state(t("network.empty_title"), t("network.empty_text")) %}{% endcall %}</div>
+{% else %}
+{% if site_attrs_ignored %}{{ notice(t("network.site_attrs_ignored"), tone="warn") }}{% endif %}
+{% set note %}{{ t("network.synced_at") }} {{ synced_at | dt }}{% endset %}
+{% call panel(tn("network.groups_count", groups | length), note) %}
+  <div class="ap-tw">
+  <table class="ap-table ap-left" data-wide>
+    <thead>
+      <tr>
+        <th scope="col">{{ t("network.col_group") }}</th>
+        <th scope="col">{{ t("network.col_vlan") }}</th>
+        {% if multisite %}
+        <th scope="col">{{ t("network.col_sites") }}</th>
+        <th scope="col">{{ t("network.col_site_vlans") }}</th>
+        {% endif %}
+        <th scope="col" class="num-col">{{ t("network.col_cap") }}</th>
+        <th scope="col" class="num-col">{{ t("network.col_members") }}</th>
+        <th scope="col">{{ t("network.col_problems") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for g in groups %}
+    <tr id="group-{{ loop.index }}">
+      <td class="ap-main"><div class="ap-who"><span class="ap-rank">{{ loop.index }}</span><div><strong class="name">{{ g.name }}</strong><span class="ap-sub">{{ t("network.kind_" ~ g.kind) }}</span></div></div></td>
+      <td data-label="{{ t("network.col_vlan") }}"><span class="ap-num">{% if g.vlan is not none %}{{ g.vlan | vlan(vlan_labels) }}{% elif g.raw_vlan is not none %}<code>{{ g.raw_vlan | tojson | truncate(40) }}</code>{% else %}<span class="ap-dim">—</span>{% endif %}</span></td>
+      {% if multisite %}
+      <td data-label="{{ t("network.col_sites") }}">{% if g.sites is none %}{{ t("users.sites_all") }}{% elif not g.sites %}<span class="ap-dim">{{ t("users.sites_none") }}</span>{% else %}<div class="ap-chips">{% for s in g.sites %}{{ badge(site_labels.get(s, s), "off") }}{% endfor %}</div>{% endif %}</td>
+      <td data-label="{{ t("network.col_site_vlans") }}">{% for s, v in g.site_vlans.items() %}<span class="ap-num">{{ site_labels.get(s, s) }} → {{ v | vlan(vlan_labels) }}</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="ap-dim">—</span>{% endfor %}</td>
+      {% endif %}
+      <td data-label="{{ t("network.col_cap") }}" class="num-col">{% if not g.synced or not g.found %}<span class="ap-dim">—</span>{% else %}{{ t("common.unlimited") if g.cap is none else g.cap }}{% if not g.cap_set %}<span class="ap-sub">{{ t("network.cap_default") }}</span>{% endif %}{% endif %}</td>
+      <td data-label="{{ t("network.col_members") }}" class="num-col">{{ g.members }}</td>
+      <td data-label="{{ t("network.col_problems") }}">{% if not g.synced %}<span class="ap-dim">{{ t("network.not_synced") }}</span>{% else %}<div class="ap-flags">{% for key, params in g.problems %}<span class="ap-flag" data-tone="warn"><i></i><span>{{ t("network.problem_" ~ key, **params) }}</span></span>{% else %}{{ badge(t("network.ok"), "ok") }}{% endfor %}</div>{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+{% endcall %}
+<p class="ap-note">{{ t("network.legend") }}</p>
+{% endif %}
+</div>
+{% endblock %}

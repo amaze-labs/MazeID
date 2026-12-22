@@ -1,0 +1,157 @@
+{% extends "base.html" %}
+{% set nav = "/admin" %}
+{% from "ui/icons.html" import icon, platform_icon %}
+{% from "ui/primitives.html" import button, stat, notice, segment_group, segment, empty_state, panel, page_header %}
+{% from "ui/devices.html" import device_row with context %}
+{% from "_confirm.html" import confirm with context %}
+{% from "_site_filter.html" import site_filter with context %}
+{% block title %}{{ t("admin.title") }}{% endblock %}
+{% block content %}
+<div class="al-pg">
+{% call page_header(t("nav.admin_label"), t("admin.title"), t("admin.sub")) %}
+  {{ button(t("admin.export_csv"), tone="secondary", icon="download", href="/admin/export.csv" ~ f.query()) }}
+  {{ button(t("admin.new_button"), icon="plus", href="/admin/devices/new") }}
+{% endcall %}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+
+<section class="al-stats" aria-label="{{ t("common.summary") }}">
+  {{ stat(t("devices.kpi_active"), kpis.active, t("admin.of_registered", n=kpis.total)) }}
+  {{ stat(t("admin.kpi_seen"), kpis.seen, t("admin.last_24h")) }}
+  {{ stat(t("admin.kpi_expiring"), kpis.expiring, t("admin.within_30_days")) }}
+  {{ stat(t("admin.kpi_revoked"), kpis.revoked, tn("admin.plus_expired", kpis.expired) if kpis.expired else t("admin.none_expired")) }}
+</section>
+
+{% if not any_devices %}
+<div class="panel al-pad">{% call empty_state(t("admin.empty_title"), t("admin.empty_text")) %}{% endcall %}</div>
+{% else %}
+{% set adv_open = f.owner or f.platform or f.vlan or f.state or f.sort %}
+<section class="al-list" data-multisite="{{ "true" if multisite else "false" }}" aria-label="{{ t("devices.list_title") }}">
+  <div class="al-tools">
+    <form class="al-form" method="get" action="/admin" aria-label="{{ t("admin.f_label") }}">
+      {% if site %}<input type="hidden" name="site" value="{{ site }}">{% endif %}
+      {% if f.archived %}<input type="hidden" name="archived" value="1">{% endif %}
+      {% if f.connected %}<input type="hidden" name="connected" value="1">{% endif %}
+      <label class="al-se">{{ icon("search", "ico ico-sm") }}<input id="f-q" name="q" type="text" maxlength="40" value="{{ f.q or "" }}" placeholder="{{ t("admin.f_q_placeholder") }}" aria-label="{{ t("admin.f_q") }}" autocomplete="off"></label>
+      <details class="al-adv"{% if adv_open %} open{% endif %}>
+        <summary>{{ t("admin.f_more") }}</summary>
+        <div class="al-adv-body">
+          <div class="al-ff">
+            <label for="f-owner">{{ t("admin.f_owner") }}</label>
+            <select id="f-owner" name="owner">
+              <option value="">{{ t("admin.f_any") }}</option>
+              {% for o in owner_options %}<option value="{{ o }}"{% if f.owner == o %} selected{% endif %}>{{ o }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="al-ff">
+            <label for="f-state">{{ t("admin.f_state") }}</label>
+            <select id="f-state" name="state">
+              <option value="">{{ t("admin.f_any") }}</option>
+              <option value="active"{% if f.state == "active" %} selected{% endif %}>{{ t("status.active") }}</option>
+              <option value="revoked"{% if f.state == "revoked" %} selected{% endif %}>{{ t("status.revoked") }}</option>
+              <option value="expired"{% if f.state == "expired" %} selected{% endif %}>{{ t("status.expired") }}</option>
+            </select>
+          </div>
+          <div class="al-ff">
+            <label for="f-platform">{{ t("admin.f_platform") }}</label>
+            <select id="f-platform" name="platform">
+              <option value="">{{ t("admin.f_any") }}</option>
+              {% for value, label in platform_options %}<option value="{{ value }}"{% if f.platform == value %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="al-ff">
+            <label for="f-vlan">VLAN</label>
+            <select id="f-vlan" name="vlan">
+              <option value="">{{ t("admin.f_any") }}</option>
+              {% for v in vlan_options %}<option value="{{ v }}"{% if f.vlan == v %} selected{% endif %}>{{ v | vlan(vlan_labels) }}</option>{% endfor %}
+            </select>
+          </div>
+          <div class="al-ff">
+            <label for="f-sort">{{ t("admin.f_sort") }}</label>
+            <select id="f-sort" name="sort">
+              <option value="">{{ t("admin.f_sort_default") }}</option>
+              <option value="last_seen"{% if f.sort == "last_seen" %} selected{% endif %}>{{ t("admin.f_sort_last_seen") }}</option>
+              <option value="expiry"{% if f.sort == "expiry" %} selected{% endif %}>{{ t("admin.f_sort_expiry") }}</option>
+            </select>
+          </div>
+          <div class="al-adv-act">
+            {{ button(t("admin.f_apply"), tone="secondary", type="submit") }}
+            {% if f.narrowing or f.sort %}{{ button(t("admin.f_reset"), tone="ghost", href=reset_url) }}{% endif %}
+          </div>
+        </div>
+      </details>
+    </form>
+    {% if multisite %}{{ site_filter("/admin", site, site_counts, site_total, site_hrefs) }}{% endif %}
+    <span class="al-sp"></span>
+    <nav aria-label="{{ t("admin.f_connected") }}">
+    {% call segment_group() %}
+      {{ segment(t("admin.f_connected"), f.url(connected=not f.connected), f.connected) }}
+    {% endcall %}
+    </nav>
+    <nav aria-label="{{ t("admin.states_label") }}">
+    {% call segment_group() %}
+      {{ segment(t("admin.f_any"), f.url(state=none), not f.state) }}
+      {{ segment(t("admin.seg_active"), f.url(state="active"), f.state == "active") }}
+      {{ segment(t("admin.seg_expired"), f.url(state="expired"), f.state == "expired") }}
+      {{ segment(t("admin.kpi_revoked"), f.url(state="revoked"), f.state == "revoked") }}
+    {% endcall %}
+    </nav>
+  </div>
+    <div class="al-table" role="table" aria-label="{{ t("devices.list_title") }}">
+    <div class="al-hd" role="row">
+      <span role="columnheader">{{ t("admin.col_device") }}</span>
+      <span role="columnheader">{{ t("admin.col_owner") }}</span>
+      <span role="columnheader">{{ t("admin.col_status") }}</span>
+      <span role="columnheader">VLAN</span>
+      {% if multisite %}<span role="columnheader">{{ t("admin.col_sites") }}</span>{% endif %}
+      <span role="columnheader">{{ t("common.last_seen") }}</span>
+      <span role="columnheader">{{ t("common.expires") }}</span>
+      <span role="columnheader" class="sr-only">{{ t("admin.col_menu") }}</span>
+    </div>
+    {% if entries %}
+    <ul class="al-rows" role="rowgroup">
+      {% for e in entries %}{{ device_row(e) }}{% endfor %}
+    </ul>
+    {% endif %}
+    </div>
+    {% if not entries and f.narrowing %}
+    {% call empty_state(t("admin.no_match_title"), t("admin.no_match_text")) %}{{ button(t("admin.f_reset"), tone="secondary", href=reset_url) }}{% endcall %}
+    {% elif not entries %}
+    {% call empty_state(t("admin.empty_title"), t("admin.empty_text")) %}{% endcall %}
+    {% endif %}
+  <div class="al-lfoot">
+    <span>{{ tn("admin.shown", entries | length) }}{% if f.narrowing %} · {{ t("admin.of_registered", n=kpis.total) }}{% endif %}</span>
+    <span class="al-lfoot-r">
+      {% if archivable %}
+      {{ confirm("archive-all", t("admin.archive_all", n=archivable),
+                 tn("admin.archive_all_title", archivable),
+                 t("admin.archive_all_text"),
+                 "/admin/devices/archive-revoked", t("admin.archive_all_submit"), trigger_class="al-linkbtn", submit_class="danger-solid") }}
+      {% endif %}
+      <a href="{{ f.url(archived=not f.archived) }}">{{ t("admin.f_hide_archived") if f.archived else t("admin.f_archived") }}</a>
+    </span>
+  </div>
+</section>
+{% if entries %}<p class="hint">{{ t("admin.vlan_hint") }}</p>{% endif %}
+{% endif %}
+{% if links %}
+<div id="links">
+{% set link_count %}{{ links | length }}{% endset %}
+{% call panel(t("links.pending_title"), link_count) %}
+  <ul class="al-links">
+    {% for l in links %}
+    <li class="al-link">
+      <span class="al-glyph">{% if l.platform %}{{ platform_icon(l.platform) }}{% else %}{{ icon("link") }}{% endif %}</span>
+      <div class="al-id"><strong class="name">{{ l.name }}</strong><small>{{ t("links.owner_line", owner=l.owner, when=l.expires_at | dt) }}</small></div>
+      {{ confirm("link-revoke-" ~ l.id, t("links.revoke"),
+                 t("links.admin_revoke_title", name=l.name, owner=l.owner),
+                 t("links.revoke_text"),
+                 "/admin/links/" ~ l.id ~ "/revoke", t("links.revoke_submit"),
+                 trigger_class="al-mi al-mi-bad", submit_class="danger-solid", cancel=t("links.keep")) }}
+    </li>
+    {% endfor %}
+  </ul>
+{% endcall %}
+</div>
+{% endif %}
+</div>
+{% endblock %}

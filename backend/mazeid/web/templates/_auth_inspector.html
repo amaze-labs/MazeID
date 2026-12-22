@@ -1,0 +1,60 @@
+{# The attempt inspector: the body of /admin/auth/events/{id} and, alone (?fragment=1), of the
+   drawer the Autenticazioni feed opens. Every stored value is data from the request (it can be
+   hostile) and goes through autoescaping only. #}
+{% from "ui/primitives.html" import badge, notice, kv, button %}
+{% from "ui/icons.html" import icon as ui_icon %}
+
+{# FlowStep: one hop of the request (state ok | bad), with its KV rows. #}
+{% macro flow_step(s, last=False) -%}
+<div class="in-fs" data-state="{{ s.state }}"{% if last %} data-last="true"{% endif %}><div class="in-rail" aria-hidden="true"><span class="in-node"></span><span class="in-line"></span></div><div class="in-c"><div class="in-hd"><div><span class="in-actor">{{ s.actor }}</span><strong>{{ s.title }}</strong></div>{% if s.ms %}<span class="in-ms">{{ s.ms }}</span>{% endif %}</div><div class="in-bd">{% for r in s.rows %}{{ kv(r.key, r.value, r.mono, r.tone) }}{% endfor %}</div></div></div>
+{%- endmacro %}
+
+{# Tab: a link (works without JavaScript), the drawer switches panels in place. #}
+{% macro in_tab(id, label, short, count="") -%}
+<a class="in-tb" id="in-tab-{{ id }}" href="/admin/auth/events/{{ e.id }}?tab={{ id }}" role="tab" aria-controls="in-panel-{{ id }}" aria-selected="{{ 'true' if tab == id else 'false' }}" data-tab="{{ id }}" data-active="{{ 'true' if tab == id else 'false' }}"><span class="in-tl">{{ label }}</span><span class="in-ts">{{ short }}</span>{% if count != "" %}<em>{{ count }}</em>{% endif %}</a>
+{%- endmacro %}
+
+<div class="in-root" data-event="{{ e.id }}">
+  <header class="in-dh">
+    <div class="in-top">
+      {{ badge(badge_label, "ok" if accepted else "bad") }}
+      <a class="in-x" href="/admin/auth" data-close aria-label="{{ t("insp.close") }}" title="{{ t("insp.close") }}">{{ ui_icon("x", "ico ico-sm") }}</a>
+    </div>
+    <h2 id="in-title">{{ title }}</h2>
+    <p class="in-meta"><span>{{ when }}</span>{% if where %}<span aria-hidden="true">·</span><span>{{ where }}</span>{% endif %}<span aria-hidden="true">·</span><span class="in-mono">{{ t("insp.event_id", id=e.id) }}</span></p>
+  </header>
+  <nav class="in-tabs" role="tablist" aria-label="{{ t("insp.tabs") }}">
+    {{ in_tab("path", t("insp.tab_path"), t("insp.tab_path")) }}
+    {{ in_tab("attrs", t("insp.tab_attrs"), t("insp.tab_attrs_short"), attr_count) }}
+    {{ in_tab("history", t("insp.tab_history"), t("insp.tab_history_short"), history_count) }}
+  </nav>
+  <div class="in-db">
+    <section class="in-panel" id="in-panel-path" role="tabpanel" aria-labelledby="in-tab-path"{% if tab != "path" %} hidden{% endif %}>
+      {% for s in steps %}{{ flow_step(s, loop.last) }}{% endfor %}
+      {% if not e.started_at %}<p class="in-quiet">{{ t("insp.no_offsets") }}</p>{% endif %}
+      {% if fix %}<div class="in-fix">{{ notice(t("insp.fix_title"), fix, "warn") }}</div>{% endif %}
+    </section>
+    <section class="in-panel" id="in-panel-attrs" role="tabpanel" aria-labelledby="in-tab-attrs"{% if tab != "attrs" %} hidden{% endif %}>
+      <div class="in-kvs">{% for r in attrs %}{{ kv(r.key, r.value, r.mono, r.tone) }}{% endfor %}</div>
+    </section>
+    <section class="in-panel" id="in-panel-history" role="tabpanel" aria-labelledby="in-tab-history"{% if tab != "history" %} hidden{% endif %}>
+      <ul class="in-hist">
+        {% for h in history %}
+        <li><a class="in-hr" href="/admin/auth/events/{{ h.id }}"{% if h.current %} aria-current="true"{% endif %}><span class="in-ht">{{ h.at | dt }}</span><span class="in-hres">{{ badge(t("auth.accepted") if h.accepted else t("auth.rejected"), "ok" if h.accepted else "bad") }}</span><span class="in-hrs">{{ h.reason }}</span><span class="in-hap">{{ h.ap }}</span><span class="in-mono">{{ h.ms }}</span></a></li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+  <footer class="in-df">
+    <textarea class="in-json" hidden readonly aria-hidden="true" tabindex="-1">{{ event_json }}</textarea>
+    {{ button(t("insp.copy_json"), tone="ghost", icon="copy", attrs={"hidden": True, "data-copy-json": True, "data-done": t("common.copied")}) }}
+    {% if device_href %}{{ button(t("insp.open_device"), tone="secondary", href=device_href, short=t("insp.open_device_short")) }}{% endif %}
+    {% if renewable %}
+    <form method="post" action="/admin/devices/{{ device.id }}/renew-link" class="in-renew">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <input type="hidden" name="event" value="{{ e.id }}">
+      {{ button(t("insp.send_renew"), type="submit", short=t("insp.send_renew_short")) }}
+    </form>
+    {% endif %}
+  </footer>
+</div>

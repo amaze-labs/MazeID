@@ -1,0 +1,108 @@
+{# Guide: FreeRADIUS asks the portal on every EAP-TLS join. Placeholders only: the shared secret is
+   never shown, only its fingerprint (g.fingerprint) and a command that prints the server's own. #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.freeradius.intro") }}</p>
+{% call step(1, t("cfg.g.freeradius.s1")) %}
+<p class="cg-p">{{ t("cfg.g.freeradius.s1_text") }}</p>
+{% set code %}rest {
+  connect_uri = "http://&lt;portal&gt;:8000"
+  post-auth {
+    uri     = "${..connect_uri}/radius/authorize"
+    method  = 'post'
+    body    = 'json'
+    timeout = 1.0
+  }
+  pool {
+    start = 0
+    min   = 0
+  }
+}{% endset %}
+{{ code_block("mods-enabled/rest", code, t("common.copy")) }}
+{% endcall %}
+{% call step(2, t("cfg.g.freeradius.s2")) %}
+<p class="cg-p">{{ t("cfg.g.freeradius.s2_text") }}</p>
+{% set code %}if (&amp;EAP-Type == TLS) {
+  update control {
+    &amp;REST-HTTP-Header := "X-Radius-Secret: $ENV{PORTAL_RADIUS_SECRET}"
+  }
+  rest
+  if (!&amp;reply:Tunnel-Private-Group-Id) {
+    reject
+  }
+}{% endset %}
+{{ code_block("sites-available/default · post-auth", code, t("common.copy")) }}
+{% endcall %}
+{% call step(3, t("cfg.g.freeradius.s_reject")) %}
+<p class="cg-p">{{ t("cfg.g.freeradius.s_reject_text") }}</p>
+{% set code %}rest rest_reject {
+  connect_uri = "http://&lt;portal&gt;:8000"
+  post-auth {
+    uri     = "${..connect_uri}/radius/reject"
+    method  = 'post'
+    body    = 'json'
+    timeout = 0.5
+  }
+  pool {
+    start = 0
+    min   = 0
+  }
+}{% endset %}
+{{ code_block("mods-enabled/rest_reject", code, t("common.copy")) }}
+{% set code %}Post-Auth-Type REJECT {
+  if (&amp;EAP-Type == TLS) {
+    update control {
+      &amp;REST-HTTP-Header := "X-Radius-Secret: $ENV{PORTAL_RADIUS_SECRET}"
+    }
+    rest_reject {
+      fail = 1
+      invalid = 1
+      reject = 1
+      ok = return
+    }
+    ok
+  }
+  # ... attr_filter.access_reject, eap, ...
+}{% endset %}
+{{ code_block("sites-available/default · post-auth", code, t("common.copy")) }}
+{% endcall %}
+{% call step(4, t("cfg.g.freeradius.s_acct")) %}
+<p class="cg-p">{{ t("cfg.g.freeradius.s_acct_text") }}</p>
+{% set code %}rest {
+  # ... post-auth { ... } as above ...
+  accounting {
+    uri     = "${..connect_uri}/radius/accounting"
+    method  = 'post'
+    body    = 'json'
+    timeout = 0.5
+  }
+}{% endset %}
+{{ code_block("mods-enabled/rest", code, t("common.copy")) }}
+{% set code %}listen {
+  type = acct
+  ipaddr = *
+  port = 1813
+}
+accounting {
+  update control {
+    &amp;REST-HTTP-Header := "X-Radius-Secret: $ENV{PORTAL_RADIUS_SECRET}"
+  }
+  rest {
+    fail = 1
+    invalid = 1
+    ok = return
+  }
+  ok
+}{% endset %}
+{{ code_block("sites-available/default", code, t("common.copy")) }}
+{% endcall %}
+{% call step(5, t("cfg.g.freeradius.s3")) %}
+<p class="cg-p">{{ t("cfg.g.freeradius.s3_text") }}</p>
+{% if g.fingerprint %}{{ copy_field(t("cfg.g.freeradius.fingerprint"), g.fingerprint, action=t("common.copy")) }}{% else %}<p class="cg-p">{{ t("cfg.g.freeradius.no_secret") }}</p>{% endif %}
+{% set code %}printf %s "$PORTAL_RADIUS_SECRET" | sha256sum | cut -c1-12 | sed 's/..../&amp;·/g; s/·$//'{% endset %}
+{{ code_block(t("cfg.g.freeradius.on_server"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(6, t("cfg.g.freeradius.s4")) %}
+<p class="cg-p">{{ t("cfg.g.freeradius.s4_text") }}</p>
+{% set code %}systemctl restart freeradius{% endset %}
+{{ code_block(t("cfg.g.freeradius.on_server"), code, t("common.copy")) }}
+{% endcall %}

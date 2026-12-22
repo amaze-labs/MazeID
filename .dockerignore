@@ -1,0 +1,18 @@
+# The image needs only backend/ (code, migrations, lock file) and docker-entrypoint.sh.
+.git
+**/.env
+**/.env.*
+**/wifi-ca*
+**/signer
+**/*.key
+**/.codex
+docs
+**/tests
+radius-dev/.work
+**/.venv
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/.playwright-mcp

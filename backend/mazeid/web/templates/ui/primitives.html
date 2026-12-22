@@ -1,0 +1,91 @@
+{# MazeID UI primitives. Markup mirrors the design components of the same name; styles live in style.css,
+   scoped by each component's root class. All text is autoescaped. #}
+{% from "ui/icons.html" import icon as ui_icon %}
+
+{% macro _attrs(attrs) %}{% for k, v in (attrs or {}).items() %}{% if v is sameas true %} {{ k }}{% elif v is not none and v is not sameas false %} {{ k }}="{{ v }}"{% endif %}{% endfor %}{% endmacro %}
+
+{# `short`: a shorter label shown instead of `label` on phones (both are in the markup). #}
+{% macro button(label, tone="primary", size="md", icon=None, type="button", href=None, attrs={}, short=None) -%}
+{%- if href %}<a class="btn" data-tone="{{ tone }}" data-size="{{ size }}" href="{{ href }}"{{ _attrs(attrs) }}>
+{%- else %}<button class="btn" data-tone="{{ tone }}" data-size="{{ size }}" type="{{ type }}"{{ _attrs(attrs) }}>{% endif -%}
+<span class="ico">{% if icon %}{{ ui_icon(icon) }}{% endif %}</span>{% if short %}<span class="btn-long">{{ label }}</span><span class="btn-short">{{ short }}</span>{% else %}<span>{{ label }}</span>{% endif %}
+{%- if href %}</a>{% else %}</button>{% endif -%}
+{%- endmacro %}
+
+{% macro badge(label, tone="ok") -%}
+<span class="badge" data-tone="{{ tone }}"><i></i><span>{{ label }}</span></span>
+{%- endmacro %}
+
+{% macro field(label, name, value="", hint="", type="text", attrs={}) -%}
+<label class="field"><span class="lbl">{{ label }}</span><span class="box"><input type="{{ type }}" name="{{ name }}" value="{{ value }}"{{ _attrs(attrs) }}></span><small>{{ hint }}</small></label>
+{%- endmacro %}
+
+{% macro option_card(title, text, name, value, checked=False, tag="", attrs={}) -%}
+<label class="opt"><input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}{{ _attrs(attrs) }}><span class="ring"></span><span class="body"><span class="row"><strong>{{ title }}</strong><em>{{ tag }}</em></span><span class="txt">{{ text }}</span></span></label>
+{%- endmacro %}
+
+{% macro segment_group() -%}
+<div class="sgg">{{ caller() }}</div>
+{%- endmacro %}
+
+{% macro segment(label, href, active=False, count=None) -%}
+<a class="sg" href="{{ href }}" data-active="{{ 'true' if active else 'false' }}"{% if active %} aria-current="page"{% endif %}>{{ label }}{% if count is not none %}<em>{{ count }}</em>{% endif %}</a>
+{%- endmacro %}
+
+{% macro toggle(label, name, on, hint="") -%}
+<label class="tg"><span class="tx"><strong>{{ label }}</strong><small>{{ hint }}</small></span><input type="checkbox" name="{{ name }}" value="1"{% if on %} checked{% endif %}><span class="sw"><i></i></span></label>
+{%- endmacro %}
+
+{% macro stat(label, value, meta, of=None) -%}
+<div class="stat"><span class="l">{{ label }}</span><strong class="kpi-value">{{ value }}{% if of is not none %}<span class="kpi-of">/ {{ of }}</span>{% endif %}</strong><span class="m">{{ meta }}</span></div>
+{%- endmacro %}
+
+{% macro notice(title, text="", tone="info") -%}
+<div class="note" data-tone="{{ tone }}"{% if tone == "bad" %} role="alert"{% elif tone == "ok" %} role="status"{% endif %}><span class="bar"></span><div><strong>{{ title }}</strong><p>{{ text }}</p></div></div>
+{%- endmacro %}
+
+{% macro kv(key, value, mono=False, tone="none") -%}
+<div class="kv" data-mono="{{ 'true' if mono else 'false' }}" data-tone="{{ tone }}"><span class="k">{{ key }}</span><span class="v">{{ value }}</span></div>
+{%- endmacro %}
+
+{% macro step(n, title) -%}
+<div class="st"><span class="num">{{ n }}</span><div class="c"><strong>{{ title }}</strong><div>{{ caller() }}</div></div></div>
+{%- endmacro %}
+
+{% macro copy_field(label, value, cls="", action="Copy") -%}
+<div class="cf"><span class="lbl">{{ label }}</span><div class="row"><code{% if cls %} class="{{ cls }}"{% endif %}>{{ value }}</code><button type="button" data-copy>{{ ui_icon("copy", "ico ico-sm") }}<span>{{ action }}</span></button></div></div>
+{%- endmacro %}
+
+{% macro code_block(file, code, action="Copy") -%}
+<figure class="cb"><figcaption><span>{{ file }}</span><button type="button" data-copy>{{ action }}</button></figcaption><pre>{{ code }}</pre></figure>
+{%- endmacro %}
+
+{% macro toast(text, tone="ok") -%}
+<div class="to" data-tone="{{ tone }}" role="status"><span class="dot">{{ ui_icon("check", "ico ico-sm") }}</span><span class="m">{{ text }}</span></div>
+{%- endmacro %}
+
+{# The toast as a page notice (a `?saved=1` redirect): fixed bottom-centre, hidden by toast.js after
+   4 s; without JavaScript it simply stays. #}
+{% macro toast_slot(text, tone="ok") -%}
+<div class="to-slot" data-autohide>{{ toast(text, tone) }}</div>
+{%- endmacro %}
+
+{# `heading`: the title is the page's <h1> (a page whose only content is the empty state). #}
+{% macro empty_state(title, text, heading=False) -%}
+<div class="es"><span class="g">{{ ui_icon("wifi", "ico") }}</span>{% if heading %}<h1>{{ title }}</h1>{% else %}<strong>{{ title }}</strong>{% endif %}<p>{{ text }}</p><div class="a">{{ caller() if caller else "" }}</div></div>
+{%- endmacro %}
+
+{# `username` given and `src` true: the provider's picture (served by /avatar/u/<username>) covers
+   the initial; an image that fails to load leaves the initial visible (empty alt). #}
+{% macro avatar(initial, username=none, src=false) -%}
+<span class="av">{{ initial }}{% if src and username %}<img src="/avatar/u/{{ username | urlencode }}" alt="" loading="lazy" decoding="async">{% endif %}</span>
+{%- endmacro %}
+
+{% macro page_header(eyebrow, title, sub) -%}
+<header class="ph"><div><span class="eb">{{ eyebrow }}</span><h1>{{ title }}</h1><p>{{ sub }}</p></div><div class="act">{{ caller() if caller else "" }}</div></header>
+{%- endmacro %}
+
+{# `actions` is pre-rendered markup (e.g. {% set a %}...{% endset %}); the call body is the panel body. #}
+{% macro panel(title, note="", actions="", attrs={}) -%}
+<section class="panel"{{ _attrs(attrs) }}><div class="head"><div><h2>{{ title }}</h2><span class="nt">{{ note }}</span></div><div class="act">{{ actions }}</div></div><div class="bd">{{ caller() }}</div></section>
+{%- endmacro %}

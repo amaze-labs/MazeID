@@ -1,0 +1,43 @@
+# Portal authorize lookup (EAP-TLS post-auth). Contract: POST /radius/authorize, header X-Radius-Secret,
+# 200 -> JSON reply attributes, 403 -> {"reason": "<code>"}.
+rest {
+	tls {
+	}
+	connect_uri = "http://stub:8080"
+	connect_timeout = 0.5
+	post-auth {
+		uri = "${..connect_uri}/radius/authorize"
+		method = 'post'
+		body = 'json'
+		# Double-quoted so $ENV{RADIUS_INSTANCE} is expanded when the configuration is read (empty when unset);
+		# single-quoted strings are not expanded. The optional fields (server..started_at) only feed the admin pages.
+		# TLS-Session-Version / TLS-Session-Cipher-Suite live in session-state (set when the handshake completes).
+		# %l.%M = this packet's receive time, epoch seconds + zero-padded microseconds.
+		data = "{\"serial\": \"%{jsonquote:%{tolower:%{TLS-Client-Cert-Serial}}}\", \"cn\": \"%{jsonquote:%{TLS-Client-Cert-Common-Name}}\", \"mac\": \"%{jsonquote:%{Calling-Station-Id}}\", \"called_station\": \"%{jsonquote:%{Called-Station-Id}}\", \"nas_ip\": \"%{jsonquote:%{NAS-IP-Address}}\", \"server\": \"%{jsonquote:$ENV{RADIUS_INSTANCE}}\", \"tls_version\": \"%{jsonquote:%{session-state:TLS-Session-Version}}\", \"tls_cipher\": \"%{jsonquote:%{session-state:TLS-Session-Cipher-Suite}}\", \"cert_issuer\": \"%{jsonquote:%{TLS-Client-Cert-Issuer}}\", \"started_at\": \"%{jsonquote:%l.%M}\"}"
+		timeout = 1.0
+		tls = ${..tls}
+	}
+	# Accounting (optional): POST /radius/accounting, answers 204. Best effort: the accounting section of the site
+	# always ends 'ok', so the AP gets its Accounting-Response whatever the portal does. site = "" (the portal
+	# resolves it from the NAS). %{Class} is an octets attribute: FreeRADIUS renders it as "0x" + hex, which the
+	# portal accepts (it also accepts the plain "mazeid:..." text). Event-Timestamp as integer epoch.
+	accounting {
+		uri = "${..connect_uri}/radius/accounting"
+		method = 'post'
+		body = 'json'
+		data = "{\"status\": \"%{jsonquote:%{Acct-Status-Type}}\", \"session_id\": \"%{jsonquote:%{Acct-Session-Id}}\", \"multi_session_id\": \"%{jsonquote:%{Acct-Multi-Session-Id}}\", \"mac\": \"%{jsonquote:%{Calling-Station-Id}}\", \"called_station\": \"%{jsonquote:%{Called-Station-Id}}\", \"nas_ip\": \"%{jsonquote:%{NAS-IP-Address}}\", \"nas_id\": \"%{jsonquote:%{NAS-Identifier}}\", \"framed_ip\": \"%{jsonquote:%{Framed-IP-Address}}\", \"class\": \"%{jsonquote:%{Class}}\", \"user_name\": \"%{jsonquote:%{User-Name}}\", \"session_time\": \"%{jsonquote:%{Acct-Session-Time}}\", \"input_octets\": \"%{jsonquote:%{Acct-Input-Octets}}\", \"output_octets\": \"%{jsonquote:%{Acct-Output-Octets}}\", \"input_gigawords\": \"%{jsonquote:%{Acct-Input-Gigawords}}\", \"output_gigawords\": \"%{jsonquote:%{Acct-Output-Gigawords}}\", \"terminate_cause\": \"%{jsonquote:%{Acct-Terminate-Cause}}\", \"event_time\": \"%{jsonquote:%{integer:Event-Timestamp}}\", \"interim_interval\": \"%{jsonquote:%{Acct-Interim-Interval}}\", \"site\": \"\", \"server\": \"%{jsonquote:$ENV{RADIUS_INSTANCE}}\"}"
+		timeout = 0.5
+		tls = ${..tls}
+	}
+	# start = 0 / min = 0: radiusd must boot even while the portal is down (otherwise pool init fails the whole server)
+	pool {
+		start = 0
+		min = 0
+		max = 8
+		spare = 2
+		uses = 0
+		retry_delay = 30
+		lifetime = 0
+		idle_timeout = 60
+	}
+}

@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% set nav = "/devices/new" %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import button, notice, step, copy_field, kv, code_block, toast %}
+{% block title %}{{ t("ready.title") }}{% endblock %}
+{% block content %}
+<div class="op-pg op-narrow">
+<div class="op-ready-head">
+  <span class="op-okb">{{ icon("check", "ico ico-lg") }}</span>
+  <h1>{{ t("ready.heading", name=device.name) }}</h1>
+  <p class="op-lead">{{ t("ready.lead") }}</p>
+</div>
+{{ notice(t("ready.once"), tone="warn") }}
+<div class="card op-steps-card">
+  {% call step(1, t("ready.step_download")) %}
+    <div class="op-wide">{{ button(t("ready.download", filename=filename), icon="download", href="data:application/x-pkcs12;base64," ~ p12_b64, attrs={"download": filename}) }}</div>
+  {% endcall %}
+  {% call step(2, t("ready.password_title")) %}
+    {{ copy_field(t("ready.password_label"), password, cls="password", action=t("common.copy")) }}
+    {% if android %}
+    <p class="op-lead">{{ t("ready.android_import_html") }}</p>
+    {% endif %}
+  {% endcall %}
+  {% if android %}
+  {% call step(3, t("ready.network_title")) %}
+    <div class="op-vals">
+      {{ kv(t("wifi.ssid"), android.ssid, mono=True) }}
+      {{ kv(t("wifi.security"), android.security) }}
+      {{ kv(t("wifi.eap_method"), android.eap_method, mono=True) }}
+      {{ kv(t("wifi.ca_certificate"), android.ca_certificate) }}
+      {{ kv(t("wifi.minimum_tls"), android.minimum_tls) }}
+      {{ kv(t("wifi.domain"), android.domain, mono=True) }}
+      {{ kv(t("wifi.user_certificate"), android.user_certificate) }}
+      {{ kv(t("wifi.identity"), android.identity, mono=True) }}
+      {% if android.hidden %}{{ kv(t("android.hidden_label"), android.hidden) }}{% endif %}
+      {% if android.privacy %}{{ kv(t("android.privacy_label"), android.privacy) }}{% endif %}
+    </div>
+  {% endcall %}
+  {% endif %}
+</div>
+<div>{{ button(t("common.back_to_devices"), tone="ghost", href="/devices") }}</div>
+<div class="op-toast-slot" data-copy-toast hidden>{{ toast(t("common.copied")) }}</div>
+</div>
+<script src="/static/share.js?v={{ STATIC_VERSION }}" defer></script>
+{% endblock %}

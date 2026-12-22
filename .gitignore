@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.playwright-mcp/
+
+# Secrets of an installation (docs/install.md), never committed
+.env
+wifi-ca*/
+signer/
+*.key
+
+.codex/

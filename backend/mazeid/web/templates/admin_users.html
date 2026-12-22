@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% set nav = "/admin/users" %}
+{% from "ui/primitives.html" import button, badge, avatar, toggle, segment_group, segment, empty_state, panel, page_header with context %}
+{% block title %}{{ t("users.title") }}{% endblock %}
+{# A filter link keeps the other filters: only `role` changes. #}
+{% macro role_url(role) -%}
+{%- set p = {} -%}
+{%- if f.q %}{% set _ = p.update({"q": f.q}) %}{% endif -%}
+{%- if role %}{% set _ = p.update({"role": role}) %}{% endif -%}
+{%- if f.site %}{% set _ = p.update({"site": f.site}) %}{% endif -%}
+{%- if f.stale %}{% set _ = p.update({"stale": "1"}) %}{% endif -%}
+{{ "/admin/users" }}{% if p %}?{{ p | urlencode }}{% endif %}
+{%- endmacro %}
+{% block content %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("common.read_only"), t("users.title"), t("users.sub")) %}{% endcall %}
+
+{% set count_note %}{% if narrowing %}{{ t("users.filtered") }}{% else %}{{ t("users.ordered_by_name") }}{% endif %}{% endset %}
+{% call panel(tn("users.count", entries | length), count_note) %}
+  <div class="ap-tools">
+    <form class="ap-form" method="get" action="/admin/users" aria-label="{{ t("admin.f_label") }}">
+      <label class="ap-se"><span class="sr-only">{{ t("admin.f_q") }}</span><svg class="ico ico-sm" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.2-4.2"/></svg><input id="f-q" name="q" type="text" maxlength="40" value="{{ f.q }}" placeholder="{{ t("users.search_placeholder") }}" autocomplete="off"></label>
+      {% if f.role %}<input type="hidden" name="role" value="{{ f.role }}">{% endif %}
+      {% if multisite %}
+      <label class="ap-sel"><span class="sr-only">{{ t("users.f_site") }}</span>
+        <select id="f-site" name="site">
+          <option value="">{{ t("users.f_site") }}: {{ t("admin.f_any") }}</option>
+          {% for name, label in site_options %}<option value="{{ name }}"{% if f.site == name %} selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+      {{ toggle(t("users.f_stale"), "stale", f.stale) }}
+      {{ button(t("admin.f_apply"), tone="secondary", size="sm", type="submit") }}
+      {% if narrowing %}{{ button(t("admin.f_reset"), tone="ghost", size="sm", href="/admin/users") }}{% endif %}
+    </form>
+    <nav class="ap-roles" aria-label="{{ t("users.f_role") }}">
+    {% call segment_group() %}
+      {{ segment(t("admin.f_any"), role_url(none), not f.role) }}
+      {% for r in roles %}{{ segment(t("users.role_" ~ r), role_url(r), f.role == r) }}{% endfor %}
+    {% endcall %}
+    </nav>
+  </div>
+  {% if not entries %}
+  {% call empty_state(t("users.empty_title"), t("users.empty_text")) %}{% if narrowing %}{{ button(t("admin.f_reset"), tone="secondary", href="/admin/users") }}{% endif %}{% endcall %}
+  {% else %}
+  <div class="ap-tw">
+  <table class="ap-table" data-wide>
+    <thead>
+      <tr>
+        <th scope="col">{{ t("users.col_user") }}</th>
+        <th scope="col">{{ t("users.col_role") }}</th>
+        <th scope="col">{{ t("users.col_groups") }}</th>
+        <th scope="col">{{ t("users.col_vlan") }}</th>
+        {% if multisite %}
+        <th scope="col">{{ t("users.col_sites") }}</th>
+        <th scope="col">{{ t("users.col_site_vlans") }}</th>
+        {% endif %}
+        <th scope="col" class="num-col">{{ t("users.col_devices") }}</th>
+        <th scope="col">{{ t("users.col_sync") }}</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for e in entries %}
+    {% set u = e.user %}
+    {% set pct = [100, (100 * e.active / e.cap) | round | int] | min if e.cap else 0 %}
+    <tr id="user-{{ u.username }}">
+      <td class="ap-main"><div class="ap-who">{{ avatar((u.display_name or u.username)[:1] | upper, u.username, u.avatar_url) }}<div><strong class="name">{{ u.display_name or u.username }}</strong><a class="ap-sub" href="/admin?owner={{ u.username | urlencode }}"><code>{{ u.username }}</code></a></div></div></td>
+      <td data-label="{{ t("users.col_role") }}">{{ badge(t("users.role_" ~ e.role), {"admin": "neutral", "user": "neutral", "guest": "neutral"}.get(e.role, "off")) }}</td>
+      <td data-label="{{ t("users.col_groups") }}">{% if e.wifi_groups %}<div class="ap-chips">{% for g in e.wifi_groups %}{{ badge(g, "off") }}{% endfor %}</div>{% else %}<span class="ap-dim">{{ t("users.no_groups") }}</span>{% endif %}</td>
+      <td data-label="{{ t("users.col_vlan") }}"><span class="ap-num">{{ u.group_vlan | vlan(vlan_labels) }}</span></td>
+      {% if multisite %}
+      <td data-label="{{ t("users.col_sites") }}">{% if e.sites is none %}{{ t("users.sites_all") }}{% elif not e.sites %}<span class="ap-dim">{{ t("users.sites_none") }}</span>{% else %}{{ e.sites | join(", ") }}{% endif %}</td>
+      <td data-label="{{ t("users.col_site_vlans") }}">{% for label, v in e.site_vlans %}<span class="ap-num">{{ label }}: {{ v | vlan(vlan_labels) }}</span>{% if not loop.last %}<br>{% endif %}{% else %}<span class="ap-dim">—</span>{% endfor %}</td>
+      {% endif %}
+      <td data-label="{{ t("users.col_devices") }}" class="num-col"><a class="ap-meter" href="/admin?owner={{ u.username | urlencode }}"><i><b style="width: {{ pct }}%"></b></i><span class="ap-num">{{ e.active }} / {{ "∞" if e.cap is none else e.cap }}</span></a>{% if e.connected %}<a class="ap-sub" href="/admin?owner={{ u.username | urlencode }}&amp;connected=1">{{ tn("users.connected", e.connected) }}</a>{% endif %}</td>
+      <td data-label="{{ t("users.col_sync") }}"><span title="{{ u.last_sync_ok_at | dt }}">{{ u.last_sync_ok_at | ago }}</span>{% if e.stale %} {{ badge(t("users.stale"), "warn") }}{% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+{% endcall %}
+</div>
+{% endblock %}

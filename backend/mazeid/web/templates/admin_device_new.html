@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% set nav = "/admin" %}
+{% from "ui/icons.html" import icon, platform_icon %}
+{% from "ui/primitives.html" import button, field, option_card, notice, page_header %}
+{% block title %}{{ t("admin.new_title") }}{% endblock %}
+{% block content %}
+<div class="al-pg">
+{{ page_header(t("nav.admin_label"), t("admin.new_title"), t("admin.new_sub")) }}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+{% if authentik_down %}{{ notice(t("admin.new_authentik_down"), tone="warn") }}{% endif %}
+<div class="al-cols">
+  <form method="post" action="/admin/devices/new" class="al-formcard">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {# The person picker is a Field whose box holds a select. #}
+    <label class="field" for="owner"><span class="lbl">{{ t("admin.new_owner_label") }}</span><span class="box"><select id="owner" name="owner" required aria-describedby="owner-hint">
+      <option value=""{% if not selected_owner %} selected{% endif %} disabled>{{ t("admin.new_owner_placeholder") }}</option>
+      {% for c in choices %}<option value="{{ c.sub }}"{% if selected_owner == c.sub %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+    </select></span><small id="owner-hint">{{ t("admin.new_owner_hint") }}</small></label>
+    {{ field(t("new.name_label"), "name", name, t("new.name_hint"), attrs={"id": "name", "maxlength": 40, "required": True, "autocomplete": "off"}) }}
+    <fieldset class="al-sec">
+      <legend>{{ t("new.type") }}</legend>
+      <div class="al-types">
+        {% for p, label in PLATFORM_LABELS.items() %}
+        {{ option_card(label, t("new.opt_" ~ p.value), "platform", p.value, selected == p) }}
+        {% endfor %}
+      </div>
+      <p class="al-hint-inline">{{ t("admin.new_type_hint") }}</p>
+    </fieldset>
+    <fieldset class="al-sec">
+      <legend>{{ t("admin.new_mode_label") }}</legend>
+      <div class="al-types">
+        {{ option_card(t("admin.new_mode_download"), t("admin.new_mode_download_hint"), "mode", "download", mode == "download", attrs={"required": True}) }}
+        {{ option_card(t("admin.new_mode_link"), t("admin.new_mode_link_hint"), "mode", "link", mode == "link") }}
+      </div>
+    </fieldset>
+    <div class="al-foot">
+      {{ button(t("admin.new_submit"), icon="plus", type="submit") }}
+    </div>
+  </form>
+  <aside class="al-side">
+    <div class="card al-side-card">
+      <h2>{{ t("admin.new_after_title") }}</h2>
+      <p>{{ t("admin.new_after_text") }}</p>
+      {{ notice(t("admin.new_download_warn"), tone="warn") }}
+      <div>{{ button(t("admin.new_back"), tone="secondary", href="/admin") }}</div>
+    </div>
+  </aside>
+</div>
+</div>
+{% endblock %}

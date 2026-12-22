@@ -1,0 +1,72 @@
+{# MazeID admin page macros. Markup mirrors the design components SiteCard, AuditRow, CheckItem, ServerRow
+   and BarRow; styles live in style.css ("Admin pages"), every class under its component root and
+   prefixed ap-. Pre-rendered markup params (`toggle`, `actions`) follow the Panel `actions` rule.
+   Import with context where a macro reads `t`. #}
+{% from "ui/icons.html" import icon as ui_icon %}
+
+{# One site. `facts` is a list of (label, value, class) triples; `toggle` and `actions` are markup. #}
+{% macro site_card(id, name, slug, facts, toggle="", actions="", off=False, tag="") -%}
+<article class="ap-sc" id="{{ id }}" data-off="{{ 'true' if off else 'false' }}">
+  <div class="hd">
+    <span class="pin">{{ ui_icon("pin") }}</span>
+    <div class="nm"><h3>{{ name }}</h3><code>{{ slug }}</code>{{ tag }}</div>
+    {{ toggle }}
+  </div>
+  {{ caller() if caller else "" }}
+  <dl>{% for label, value, cls in facts %}<div><dt>{{ label }}</dt><dd{% if cls %} class="{{ cls }}"{% endif %}>{{ value }}</dd></div>{% endfor %}</dl>
+  <div class="act">{{ actions }}</div>
+</article>
+{%- endmacro %}
+
+{# One activity entry. `action` is a pre-rendered badge, `what` markup (the detail pairs). #}
+{% macro audit_row(time, initial, actor, action, what, target) -%}
+<li class="ap-au"><time class="t">{{ time }}</time><div class="by"><span class="i">{{ initial }}</span><span class="who">{{ actor }}</span></div><div class="ac">{{ action }}</div><div class="what">{{ what }}</div><code class="obj" title="{{ target }}">{{ target }}</code></li>
+{%- endmacro %}
+
+{# One check: state ok|warn|bad|todo, title, what was found, optional source and actions markup. #}
+{% macro check_item(state, title, detail, source="", actions="", id="", selected=False) -%}
+<li class="ap-ck" data-state="{{ state }}"{% if selected %} data-current="true"{% endif %}{% if id %} id="{{ id }}"{% endif %}><span class="ic">
+{%- if state == "ok" %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+{%- elif state == "warn" %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 7v6M12 17h.01"/></svg>
+{%- elif state == "bad" %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+{%- elif state == "unknown" %}<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.2 9a3 3 0 0 1 5.6 1.3c0 2-2.8 2.4-2.8 4.2M12 18h.01"/></svg>{% endif -%}
+</span><div class="tx"><strong>{{ title }}</strong><p>{{ detail }}</p>{% if source %}<code>{{ source }}</code>{% endif %}</div><div class="act">{{ actions }}</div></li>
+{%- endmacro %}
+
+{# Health of one piece of the system: status dot, name and role, two measures, status word. #}
+{% macro server_row(state, name, role, m1="", l1="", m2="", l2="", status="") -%}
+<li class="ap-sr" data-state="{{ state }}"><span class="dot"></span><div class="nm"><strong>{{ name }}</strong><small>{{ role }}</small></div><div class="m"><b>{{ m1 }}</b><small>{{ l1 }}</small></div><div class="m"><b>{{ m2 }}</b><small>{{ l2 }}</small></div><span class="stw">{{ status }}</span></li>
+{%- endmacro %}
+
+{# A labelled bar with a value; `pct` 0-100 is the bar length, tone ok|warn|bad|brass. #}
+{% macro bar_row(label, value, pct, tone="bad") -%}
+<div class="ap-br" data-tone="{{ tone }}"><div class="top"><span>{{ label }}</span><b>{{ value }}</b></div><div class="tr"><i style="width: {{ pct }}%"></i></div></div>
+{%- endmacro %}
+
+{# The deadline choice: a Segment whose options are real radios. Wrap in <div class="sgg">. #}
+{% macro segment_radio(label, name, value, checked=False) -%}
+<label class="ap-sgr"><input type="radio" name="{{ name }}" value="{{ value }}"{% if checked %} checked{% endif %}><span>{{ label }}</span></label>
+{%- endmacro %}
+
+{# The server-rendered confirmation (no JavaScript): the Dialog over a scrim. `lines` are the
+   consequence sentences, `fields` the hidden values the form resubmits with confirm=1. Nothing is
+   saved yet; Cancel is a plain link. `text` is an optional sentence under the title. Import with context (reads `t` and `csrf_token`). #}
+{% macro confirm_dialog(title, lines, action, fields, submit, cancel_href, text="") -%}
+<div class="ap-scrim">
+  <section class="ap-dialog" role="alertdialog" aria-modal="true" aria-labelledby="impact-title">
+    <h2 id="impact-title" class="ap-dialog-title">{{ title }}</h2>
+    {% if text %}<p class="ap-dialog-text">{{ text }}</p>{% endif %}
+    <ul class="impact-list">
+      {% for line in lines %}<li>{{ line }}</li>{% endfor %}
+    </ul>
+    <form method="post" action="{{ action }}" class="ap-dialog-form">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {% for k, v in fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+      <div class="ap-dialog-actions">
+        <a class="btn" data-tone="ghost" data-size="md" href="{{ cancel_href }}"><span class="ico"></span><span>{{ t("common.cancel") }}</span></a>
+        <button type="submit" class="btn" data-tone="primary" data-size="md" name="confirm" value="1"><span class="ico"></span><span>{{ submit }}</span></button>
+      </div>
+    </form>
+  </section>
+</div>
+{%- endmacro %}

@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% set nav = "/admin/sites" %}
+{% set dialog_open = pending %}
+{% from "ui/primitives.html" import button, field, notice, page_header, panel with context %}
+{% from "_site_confirm.html" import impact_panel with context %}
+{% block title %}{% if is_new %}{{ t("site.new_title") }}{% else %}{{ t("site.edit_title", name=name) }}{% endif %}{% endblock %}
+{% block content %}
+{% if pending %}{{ impact_panel(pending) }}{% endif %}
+<div class="ap-pg ap-narrow"{% if pending %} inert{% endif %}>
+{% call page_header(t("nav.admin_label"), t("site.new_title") if is_new else t("site.edit_title", name=name), t("site.new_sub") if is_new else t("site.edit_sub")) %}{% endcall %}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+{% if second_hint %}{% set hint_text %}{{ t("site.form_second_hint") }} <a href="/admin/sites/{{ second_hint }}">{{ t("site.form_second_link") }}</a>{% endset %}{{ notice(t("site.form_second_title"), hint_text, tone="warn") }}{% endif %}
+<form method="post" action="{{ action }}" class="panel ap-form-panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <div class="ap-fields">
+  {% if is_new %}
+  {{ field(t("site.name_label"), "name", name, t("site.name_hint"), attrs={"id": "site-name", "maxlength": 32, "pattern": "[a-z0-9\\-]{1,32}", "required": true, "autocomplete": "off"}) }}
+  {% endif %}
+  {{ field(t("site.display_label"), "display", display, t("site.display_hint"), attrs={"id": "site-display", "maxlength": 64, "required": true, "autocomplete": "off"}) }}
+  <label class="field">
+    <span class="lbl">{{ t("site.subnets_label") }}</span>
+    <span class="box ap-area"><textarea id="site-subnets" name="nas_subnets" rows="4" autocomplete="off" spellcheck="false">{{ subnets }}</textarea></span>
+    <small>{{ t("site.subnets_hint") }}</small>
+    {% if suggestion %}<small>{{ t("site.suggest_hint") }} {% for s in suggestion %}<code>{{ s }}</code>{% if not loop.last %}, {% endif %}{% endfor %}</small>{% endif %}
+  </label>
+  </div>
+  <div class="ap-form-foot">
+    {{ button(t("common.cancel"), tone="ghost", href="/admin/sites") }}
+    {{ button(t("site.save"), type="submit") }}
+  </div>
+</form>
+<p class="ap-note">{{ t("site.ap_note") }} <a href="{{ ap_doc }}" rel="noopener">{{ t("site.ap_link") }}</a></p>
+</div>
+{% endblock %}

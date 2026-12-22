@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set nav = "/devices/new" %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import button, option_card, notice, kv, page_header %}
+{% block title %}{{ t("link.renew_confirm_title") if renew else t("link.confirm_title") }}{% endblock %}
+{% block content %}
+<div class="op-pg op-narrow">
+{% if renew %}
+{{ page_header(t("new.eyebrow"), t("link.renew_confirm_heading", name=link.name), t("link.renew_confirm_sub")) }}
+{% else %}
+{{ page_header(t("new.eyebrow"), t("link.confirm_heading", name=link.name), t("link.confirm_sub")) }}
+{% endif %}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+{% if for_other %}{{ notice(t("link.confirm_for_other", owner=owner.username), tone="warn") }}{% endif %}
+<form method="post" action="/install" class="op-formcard">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <input type="hidden" name="t" value="{{ token }}">
+  {% if detected and selected %}
+  <p class="op-det" role="status">{{ icon("check") }}<span>{{ t("new.detected_html", platform=PLATFORM_LABELS[selected]) }}</span></p>
+  {% endif %}
+  <div class="op-vals">
+    {{ kv(t("new.name_label"), link.name) }}
+    {% if renew %}{{ kv(t("new.type"), PLATFORM_LABELS[link.platform]) }}{% endif %}
+    {{ kv(t("common.expires"), link.expires_at | dt) }}
+  </div>
+  {% if renew %}
+  <div class="op-foot">
+    <span class="op-hint-inline">{{ t("link.renew_confirm_hint") }}</span>
+    {{ button(t("link.renew_submit"), icon="download", type="submit") }}
+  </div>
+  {% else %}
+  <fieldset class="op-sec">
+    <legend>{{ t("new.type") }}</legend>
+    <div class="op-types">
+      {% for p, label in PLATFORM_LABELS.items() %}
+      {{ option_card(label, t("new.opt_" ~ p.value), "platform", p.value, selected == p, t("new.detected_tag") if detected and selected == p else "", {"required": True}) }}
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="op-foot">
+    <span class="op-hint-inline">{{ t("link.confirm_hint") }}</span>
+    {{ button(t("new.submit"), icon="download", type="submit") }}
+  </div>
+  {% endif %}
+</form>
+</div>
+{% endblock %}

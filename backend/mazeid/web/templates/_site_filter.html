@@ -1,0 +1,12 @@
+{# Site filter for the admin pages: one link per configured site (plus "all"), each with an
+   optional count (`hrefs` = a ready link per site name, "" for all, when other filters ride along). Only rendered on installations with two or more sites. `selected` is the
+   current site name or none. The look is the Segment group (style.css: .site-filter shares the
+   .sgg / .sg rules); the hooks (class="count", class="on" aria-current="page") are kept. #}
+{% macro site_filter(base, selected, counts, total=none, hrefs=none) %}
+<nav class="site-filter sgg" aria-label="{{ t("admin.filter_label") }}">
+  <a href="{{ hrefs[""] if hrefs else base }}"{% if not selected %} class="on" aria-current="page"{% endif %}>{{ t("admin.filter_all") }}{% if total is not none %} <span class="count">{{ total }}</span>{% endif %}</a>
+  {% for name, label in site_labels.items() %}
+  <a href="{{ hrefs[name] if hrefs else base ~ "?site=" ~ name }}"{% if selected == name %} class="on" aria-current="page"{% endif %}>{{ label }} <span class="count">{{ counts[name] }}</span></a>
+  {% endfor %}
+</nav>
+{% endmacro %}

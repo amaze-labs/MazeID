@@ -1,0 +1,30 @@
+# Optional: tell the portal about EAP-TLS handshake failures (rejects FreeRADIUS decided before the portal).
+# Contract: POST /radius/reject, header X-Radius-Secret, answers 204 (401 bad secret, 400 bad body). Best effort:
+# the reject reply never depends on it. Called from "Post-Auth-Type REJECT" in sites-available/default.
+rest rest_reject {
+	tls {
+	}
+	connect_uri = "http://stub:8080"
+	connect_timeout = 0.5
+	post-auth {
+		uri = "${..connect_uri}/radius/reject"
+		method = 'post'
+		body = 'json'
+		# Same quoting rules as mods-enabled/rest. TLS-Client-Cert-* do not exist when the client aborted the handshake
+		# (empty strings then). %{Module-Failure-Message} = the first failure text of this request.
+		data = "{\"user_name\": \"%{jsonquote:%{User-Name}}\", \"mac\": \"%{jsonquote:%{Calling-Station-Id}}\", \"called_station\": \"%{jsonquote:%{Called-Station-Id}}\", \"nas_ip\": \"%{jsonquote:%{NAS-IP-Address}}\", \"nas_id\": \"%{jsonquote:%{NAS-Identifier}}\", \"site\": \"\", \"server\": \"%{jsonquote:$ENV{RADIUS_INSTANCE}}\", \"cert_serial\": \"%{jsonquote:%{tolower:%{TLS-Client-Cert-Serial}}}\", \"cert_cn\": \"%{jsonquote:%{TLS-Client-Cert-Common-Name}}\", \"cert_issuer\": \"%{jsonquote:%{TLS-Client-Cert-Issuer}}\", \"failure\": \"%{jsonquote:%{Module-Failure-Message}}\", \"started_at\": \"%{jsonquote:%l.%M}\"}"
+		timeout = 0.5
+		tls = ${..tls}
+	}
+	# start = 0 / min = 0: radiusd must boot even while the portal is down
+	pool {
+		start = 0
+		min = 0
+		max = 8
+		spare = 2
+		uses = 0
+		retry_delay = 30
+		lifetime = 0
+		idle_timeout = 60
+	}
+}

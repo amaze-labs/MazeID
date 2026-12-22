@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% set nav = "/account" %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/primitives.html" import button, kv, panel, page_header %}
+{% from "ui/shell.html" import theme_switch with context %}
+{% block title %}{{ t("account.title") }}{% endblock %}
+{% block crumb %}<span>{{ t("account.title") }}</span>{% endblock %}
+{% block content %}
+<div class="ac-pg">
+{{ page_header(t("account.eyebrow"), t("account.title"), t("account.sub")) }}
+{% call panel(t("account.profile"), t("account.profile_note")) %}
+<div class="ac-bd ac-vals">
+  {{ kv(t("account.name"), user.display_name or user.username) }}
+  {{ kv(t("account.username"), user.username, mono=True) }}
+  {{ kv(t("account.role"), t("role." ~ role_kind)) }}
+</div>
+{% endcall %}
+{% call panel(t("account.language"), t("account.language_note")) %}
+<form class="ac-bd ac-form" method="post" action="/account/language">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <label class="field"><span class="lbl">{{ t("account.language_label") }}</span><span class="box"><select name="language">
+    {% for value in ("auto", "it", "en") %}<option value="{{ value }}"{% if own_language == value %} selected{% endif %}>{{ t("account.lang_" ~ value) }}</option>{% endfor %}
+  </select></span><small>{{ t("account.language_hint") }}</small></label>
+  <div class="ac-actions">{{ button(t("account.save"), type="submit") }}</div>
+</form>
+{% endcall %}
+{% call panel(t("account.appearance"), t("account.appearance_note")) %}
+<div class="ac-bd ac-theme">
+  {{ theme_switch(theme, t("nav.appearance"), t("nav.theme_system"), t("nav.theme_light"), t("nav.theme_dark")) }}
+</div>
+{% endcall %}
+{% call panel(t("account.session"), t("account.session_note")) %}
+<form class="ac-bd ac-actions" method="post" action="/auth/logout">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  {{ button(t("nav.logout"), tone="secondary", icon="logout", type="submit") }}
+</form>
+{% endcall %}
+</div>
+{% endblock %}

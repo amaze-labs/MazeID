@@ -1,0 +1,17 @@
+{# Guide: the OAuth2/OpenID provider for the portal's login. Placeholders for the client secret. #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.oidc.intro") }}</p>
+{% call step(1, t("cfg.g.oidc.s1")) %}
+<p class="cg-p">{{ t("cfg.g.oidc.s1_text") }}</p>
+{% if g.public_url %}{{ copy_field(t("cfg.g.oidc.redirect"), g.public_url ~ "/auth/callback", action=t("common.copy")) }}{% endif %}
+{% endcall %}
+{% call step(2, t("cfg.g.oidc.s2")) %}
+<p class="cg-p">{{ t("cfg.g.oidc.s2_text") }}</p>
+{% set code %}WIFI_OIDC_ISSUER=https://&lt;identity-provider&gt;/application/o/&lt;slug&gt;/
+WIFI_OIDC_CLIENT_ID=&lt;client id&gt;
+WIFI_OIDC_CLIENT_SECRET=&lt;client secret&gt;{% endset %}
+{{ code_block(t("cfg.g.env"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(3, t("cfg.g.restart")) %}
+<p class="cg-p">{{ t("cfg.g.restart_text") }}</p>
+{% endcall %}

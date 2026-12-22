@@ -1,0 +1,16 @@
+{# Guide: SMTP for expiry and reinstall e-mails. Placeholder for the password. #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.smtp.intro") }}</p>
+{% call step(1, t("cfg.g.smtp.s1")) %}
+<p class="cg-p">{{ t("cfg.g.smtp.s1_text") }}</p>
+{% set code %}WIFI_SMTP_HOST=smtp.example.org
+WIFI_SMTP_PORT=587
+WIFI_SMTP_STARTTLS=true
+WIFI_SMTP_USERNAME=&lt;user&gt;
+WIFI_SMTP_PASSWORD=&lt;password&gt;
+WIFI_SMTP_FROM=wifi@example.org{% endset %}
+{{ code_block(t("cfg.g.env"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(2, t("cfg.g.restart")) %}
+<p class="cg-p">{{ t("cfg.g.restart_text") }}</p>
+{% endcall %}

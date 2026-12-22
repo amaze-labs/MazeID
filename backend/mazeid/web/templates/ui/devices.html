@@ -1,0 +1,189 @@
+{# The owner's device card (DeviceCard). Import with context: it reads `t`, `now`, `multisite`,
+   `vlan_labels`, `ssid`, `reason_label` and the confirm popover macro. The root stays
+   <li class="card device"> with the name in <strong class="name">; `state` colours the lifetime
+   bar and `life` sets its width (style.css).
+   The admin list row (DeviceRow) is `device_row` at the end; it also reads `site_labels`,
+   `vlans`, `profile_states`, `states`. #}
+{% from "ui/icons.html" import icon, platform_icon %}
+{% from "_confirm.html" import confirm with context %}
+{% from "ui/primitives.html" import badge, avatar %}
+
+{% macro device_card(d, state, life, c, ps) -%}
+{% set expired = d.not_after <= now %}
+{% set s = c.stats %}
+<li class="card device">
+<div class="op-dc" data-state="{{ state }}" data-life="{{ life }}">
+  <div class="top">
+    <span class="glyph">{{ platform_icon(d.platform) }}</span>
+    <div class="id">
+      <h3 class="op-ellipsis" title="{{ d.name }}"><strong class="name">{{ d.name }}</strong></h3>
+      <span class="kind">{{ PLATFORM_LABELS[d.platform] }}</span>
+    </div>
+    {% if expired %}<span class="status bad">{{ t("status.expired") }}</span>{% elif d.replaced_by_id %}<span class="status warn">{{ t("devices.superseded", date=d.grace_until | date) }}</span>{% elif ps and ps.status == "outdated" %}<span class="status bad">{{ t("devices.profile_outdated") }}</span>{% elif ps and ps.status == "to_reinstall" %}<span class="status warn" title="{{ t("devices.profile_reinstall", date=ps.deadline | date) }}">{{ t("devices.reinstall_badge") }}</span>{% else %}<span class="status ok">{{ t("status.active") }}</span>{% endif %}
+  </div>
+  {% set p = c.presence %}
+  <p class="presence" data-state="{{ p.state }}">
+    {% if p.state == "connected" %}<strong class="pstate ok">● {{ t("devices.presence.connected") }}</strong>
+    {% elif p.state == "stale" %}<strong class="pstate warn">◐ {{ t("devices.presence.stale") }}</strong>
+    {% elif p.state == "not_connected" %}<strong class="pstate off">○ {{ t("devices.presence.not_connected") }}</strong>{% if p.last_seen %} <span class="muted">· {{ t("devices.presence.last_seen", when=p.last_seen | ago) }}</span>{% endif %}
+    {% else %}<strong class="pstate off">? {{ t("devices.presence.unknown") }}</strong> <span class="muted">({{ t("devices.presence.unknown_hint") }})</span>{% endif %}
+    {% if p.state in ("connected", "stale") %}
+    <span class="pdetail">{{ [t("devices.presence.since", time=p.since | dt) if p.since, p.ap, t("devices.presence.address", mac=p.mac) if p.mac, t("devices.presence.ip", ip=p.ip) if p.ip] | select | join(" · ") }}</span>
+    {% if p.private_mac %}<span class="phint">{{ t("devices.presence.private") }}</span>{% endif %}
+    {% if p.new_address %}<span class="phint warn">{{ t("devices.presence.new_address") }}</span>{% endif %}
+    {% if p.source == "controller" %}<span class="phint">{{ t("devices.presence.from_controller") }}</span>{% endif %}
+    {% endif %}
+    {% if p.host_name or p.model %}<span class="muted">{{ t("devices.presence.reported") }}: {{ [p.host_name, p.model] | select | join(" · ") }}</span>{% endif %}
+  </p>
+  <div class="life">
+    <div class="lrow"><span>{{ t("devices.certificate") }}</span><span class="lval">{% if expired %}{{ t("devices.expired_on", date=d.not_after | date) }}{% elif ps and ps.status == "to_reinstall" %}{{ t("devices.reinstall_until", date=ps.deadline | date) }}{% else %}{{ t("devices.valid_until", date=d.not_after | date) }}{% endif %}</span></div>
+    <div class="track"><i></i></div>
+  </div>
+  <dl class="main-facts">
+    <div><dt>{{ t("common.last_seen") }}</dt><dd>{{ d.last_seen_at | dt }}</dd></div>
+    <div><dt>{{ t("stats.network") }}</dt><dd>{{ c.vlan | vlan(vlan_labels) }}</dd></div>
+    {% if multisite %}
+    <div><dt>{{ t("stats.site_ap") }}</dt><dd>{% if c.site %}{{ c.site }}{% if c.last_ap %} · {{ c.last_ap }}{% endif %}{% else %}{{ c.last_ap or "—" }}{% endif %}</dd></div>
+    {% else %}
+    <div><dt>{{ t("stats.last_ap") }}</dt><dd>{{ c.last_ap or "—" }}</dd></div>
+    {% endif %}
+  </dl>
+  <details class="more">
+    <summary>{{ t("devices.details") }}</summary>
+    <dl class="facts" aria-label="{{ t("stats.title") }}">
+      <div><dt>{{ t("common.created") }}</dt><dd>{{ d.created_at | date }}</dd></div>
+      <div><dt>{{ t("common.expires") }}</dt><dd{% if expired %} class="bad-text"{% endif %}>{{ d.not_after | date }}</dd></div>
+      <div><dt>{{ t("stats.joins") }}</dt><dd>{{ t("stats.joins_value", day=s.day, week=s.week) }}</dd></div>
+    </dl>
+  </details>
+  {% if s.rejected > 0 %}
+  <p class="device-warn">{{ icon("alert") }}<span>{{ tn("stats.rejected", s.rejected) }}<span class="device-warn-sub">{{ t("stats.rejected_reason", reason=reason_label(s.last_reject_reason or "other")) }}</span></span></p>
+  {% endif %}
+  <div class="act">
+    {% if not d.replaced_by_id %}
+    {% set urgent = state in ("warn", "bad") %}
+    {{ confirm("renew-" ~ d.id, t("devices.renew_now") if urgent else t("devices.renew"),
+               t("devices.renew_title", name=d.name),
+               t("devices.renew_text"),
+               "/devices/" ~ d.id ~ "/renew", t("devices.renew_submit"),
+               trigger_class="secondary op-urgent" if urgent else "secondary", submit_class="primary") }}
+    {% endif %}
+    {{ confirm("revoke-" ~ d.id, t("devices.revoke"),
+               t("devices.revoke_title", name=d.name),
+               t("devices.revoke_text", ssid=ssid),
+               "/devices/" ~ d.id ~ "/revoke", t("devices.revoke"), submit_class="danger-solid") }}
+  </div>
+</div>
+</li>
+{%- endmacro %}
+
+{# One admin device (DeviceRow). The same element is the 8-column grid row on desktop and the
+   ListCard on phones (style.css, "Admin device list"): cells carry data-label for that layout.
+   `e` is the row entry (device, owner, ip, group_vlan, site_vlans). The menu holds the actions as
+   popover confirms; a device with no action left keeps a menu that only holds the notes. The
+   list wrapper in admin_devices.html carries role=table: header, row and cell roles are explicit
+   because the grid layout drops the native table semantics. #}
+{% macro device_row(e) -%}
+{% set d = e.device %}
+{% set expired = d.not_after <= now %}
+{% set state = states[d.id] %}
+{% set ps = profile_states.get(d.id) %}
+{% set p = e.presence %}
+{% set can_archive = (d.revoked_at or expired) and not d.archived_at %}
+<li class="al-row" role="row" id="device-{{ d.id }}"{% if d.revoked_at or d.archived_at %} data-dim="true"{% endif %}{% if d.archived_at %} data-archived="true"{% endif %}>
+  <div class="al-dev" role="cell" data-label="{{ t("admin.col_device") }}">
+    <span class="al-glyph">{{ platform_icon(d.platform) }}</span>
+    <span class="al-id"><a href="/admin/devices/{{ d.id }}" title="{{ t("admin.device.open_link") }}"><strong class="name">{{ d.name }}</strong></a><small>{{ PLATFORM_LABELS[d.platform] }}</small></span>
+  </div>
+  <div class="al-owner" role="cell" data-label="{{ t("admin.col_owner") }}">{{ avatar(e.owner[:1] | upper, e.owner, e.owner_avatar) }}<span class="al-owner-name">{{ e.owner }}</span></div>
+  <div class="al-state" role="cell" data-label="{{ t("admin.col_status") }}"{% if not d.revoked_at and not expired and not d.replaced_by_id and ps and ps.status == "to_reinstall" %} title="{{ t("devices.profile_reinstall", date=ps.deadline | date) }}"{% endif %}>
+    {% if d.revoked_at %}{{ badge(t("status.revoked"), "off") }}<small>{{ t("admin.revoked_on", date=d.revoked_at | date) }}</small>
+    {% elif expired %}{{ badge(t("status.expired"), "bad") }}
+    {% elif d.replaced_by_id %}{{ badge(t("devices.superseded", date=d.grace_until | date), state) }}
+    {% elif ps and ps.status == "outdated" %}{{ badge(t("devices.profile_outdated"), state) }}
+    {% elif ps and ps.status == "to_reinstall" %}{{ badge(t("devices.reinstall_badge"), state) }}<small>{{ t("admin.by_date", date=ps.deadline | date) }}</small>
+    {% else %}{{ badge(t("status.active"), state) }}{% endif %}
+    {% if d.archived_at %}{{ badge(t("admin.archived_tag"), "off") }}{% endif %}
+  </div>
+  <div class="al-vlan" role="cell" data-label="VLAN"><span class="al-vn">{% if d.vlan_override is not none %}{{ d.vlan_override | vlan(vlan_labels) }} <span class="al-vsrc al-exception">{{ t("admin.vlan_exception") }}</span>{% else %}{{ e.group_vlan | vlan(vlan_labels) }} <span class="al-vsrc">{{ t("admin.vlan_from_group") }}</span>{% endif %}</span></div>
+  {% if multisite %}
+  <div class="al-sites" role="cell" data-label="{{ t("admin.col_sites") }}"><span class="sites-now">{% if d.allowed_sites is none %}<span class="muted">{{ t("admin.sites_all") }}</span>{% elif not d.allowed_sites %}—{% else %}{% for n in d.allowed_sites %}{{ site_labels.get(n, n) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</span>
+    {% for n, v in e.site_vlans.items() %}<small>{{ site_labels.get(n, n) }}: {{ v | vlan(vlan_labels) }}</small>{% endfor %}</div>
+  {% endif %}
+  <div class="al-seen" role="cell" data-label="{{ t("common.last_seen") }}"><span class="al-tx" title="{{ d.last_seen_at | dt }}">{{ d.last_seen_at | ago }}</span><small>{% if multisite and d.last_site %}{{ site_labels.get(d.last_site, d.last_site) }} · {% endif %}{{ d.last_ap or "—" }}</small>{% if not d.revoked_at %}<small class="al-pres" data-state="{{ p.state }}">{% if p.state == "connected" %}● {{ t("devices.presence.connected") }}{% elif p.state == "stale" %}◐ {{ t("devices.presence.stale") }}{% elif p.state == "not_connected" %}○ {{ t("devices.presence.not_connected") }}{% else %}? {{ t("devices.presence.unknown") }}{% endif %}{% if p.source == "controller" %} · {{ t("devices.presence.from_controller") }}{% endif %}</small>{% endif %}<small class="al-mono">IP {{ e.ip }}{% if d.last_mac %} · {{ d.last_mac }}{% endif %}</small></div>
+  <div class="al-exp{% if expired and not d.revoked_at %} al-bad{% endif %}" role="cell" data-label="{{ t("common.expires") }}">{{ d.not_after | short_date(year=True) }}<small>{{ t("admin.created_on", date=d.created_at | date) }}</small></div>
+  {# Always rendered: below 1280px the card shows its dates (and, on phones, IP/MAC and sites) only here.
+     With no action left it is hidden on desktop, where the columns carry that data. #}
+  <div role="cell" class="al-menu-cell"><details class="al-menu"{% if d.revoked_at and not can_archive %} data-notes-only="true"{% endif %}>
+    <summary class="al-more" aria-label="{{ t("admin.menu", name=d.name) }}">{{ icon("more") }}</summary>
+    <div class="al-menu-list">
+    <div class="al-mnotes">
+      <p class="al-mnote">{{ t("common.expires") }} {{ d.not_after | short_date(year=True) }} · {{ t("admin.created_on", date=d.created_at | date) }}</p>
+      <p class="al-mnote-x">{% if not d.revoked_at %}{{ t("devices.presence." ~ p.state) }} · {% endif %}IP {{ e.ip }}{% if d.last_mac %} · {{ d.last_mac }}{% endif %}</p>
+      {%- if multisite %}<p class="al-mnote-x">{{ t("admin.col_sites") }}: {% if d.allowed_sites is none %}{{ t("admin.sites_all") }}{% elif not d.allowed_sites %}—{% else %}{% for n in d.allowed_sites %}{{ site_labels.get(n, n) }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>{% endif %}
+    </div>
+    {% if not d.revoked_at %}
+    {% call confirm("vlan-confirm-" ~ d.id, t("admin.vlan_change"),
+                    t("admin.vlan_title", name=d.name),
+                    t("admin.vlan_text"),
+                    "/admin/devices/" ~ d.id ~ "/vlan", t("admin.vlan_submit"),
+                    trigger_class="al-mi", submit_class="primary") %}
+      <label for="vlan-{{ d.id }}" class="confirm-label">VLAN</label>
+      <select id="vlan-{{ d.id }}" name="vlan">
+        <option value=""{% if d.vlan_override is none %} selected{% endif %}>{{ t("admin.vlan_option_group") }}</option>
+        {% for v in vlans %}
+        <option value="{{ v }}"{% if d.vlan_override == v %} selected{% endif %}>{{ v | vlan(vlan_labels) }}</option>
+        {% endfor %}
+        {% if d.vlan_override is not none and d.vlan_override not in vlans %}
+        <option value="{{ d.vlan_override }}" selected disabled>{{ t("admin.vlan_no_longer_allowed", vlan=d.vlan_override | vlan(vlan_labels)) }}</option>
+        {% endif %}
+      </select>
+    {% endcall %}
+    {% if multisite %}
+    {% call confirm("sites-confirm-" ~ d.id, t("admin.sites_change"),
+                    t("admin.sites_title", name=d.name),
+                    t("admin.sites_text"),
+                    "/admin/devices/" ~ d.id ~ "/sites", t("admin.sites_submit"),
+                    trigger_class="al-mi", submit_class="primary") %}
+      <fieldset class="confirm-checks">
+        <legend class="confirm-label">{{ t("admin.col_sites") }}</legend>
+        {% for n, label in site_labels.items() %}
+        <label class="check"><input type="checkbox" name="site" value="{{ n }}"{% if d.allowed_sites is none or n in d.allowed_sites %} checked{% endif %}> <span>{{ label }}</span></label>
+        {% endfor %}
+      </fieldset>
+    {% endcall %}
+    {% call confirm("site-vlan-confirm-" ~ d.id, t("admin.site_vlan_change"),
+                    t("admin.site_vlan_title", name=d.name),
+                    t("admin.site_vlan_text"),
+                    "/admin/devices/" ~ d.id ~ "/site-vlan", t("admin.vlan_submit"),
+                    trigger_class="al-mi", submit_class="primary") %}
+      <label for="site-vlan-site-{{ d.id }}" class="confirm-label">{{ t("admin.site_label") }}</label>
+      <select id="site-vlan-site-{{ d.id }}" name="site">
+        {% for n, label in site_labels.items() %}
+        <option value="{{ n }}">{{ label }}{% if n in e.site_vlans %} · {{ e.site_vlans[n] | vlan(vlan_labels) }}{% endif %}</option>
+        {% endfor %}
+      </select>
+      <label for="site-vlan-vlan-{{ d.id }}" class="confirm-label">VLAN</label>
+      <select id="site-vlan-vlan-{{ d.id }}" name="vlan">
+        <option value="">{{ t("admin.site_vlan_none") }}</option>
+        {% for v in vlans %}
+        <option value="{{ v }}">{{ v | vlan(vlan_labels) }}</option>
+        {% endfor %}
+      </select>
+    {% endcall %}
+    {% endif %}
+    {{ confirm("revoke-" ~ d.id, t("devices.revoke"),
+               t("admin.revoke_title", name=d.name, owner=e.owner),
+               t("admin.revoke_text", ssid=ssid),
+               "/admin/devices/" ~ d.id ~ "/revoke", t("devices.revoke"), trigger_class="al-mi al-mi-bad", submit_class="danger-solid") }}
+    {% endif %}
+    {% if can_archive %}
+    {{ confirm("archive-" ~ d.id, t("admin.archive"),
+               t("admin.archive_title", name=d.name),
+               t("admin.archive_text"),
+               "/admin/devices/" ~ d.id ~ "/archive", t("admin.archive_submit"), trigger_class="al-mi", submit_class="primary") }}
+    {% endif %}
+    </div>
+  </details></div>
+</li>
+{%- endmacro %}

@@ -1,0 +1,49 @@
+# EAP-TTLS (inner PAP, password backup path) + EAP-TLS (per-device certificate, private CA only).
+# The server presents the same (Let's Encrypt in prod) certificate for both.
+eap {
+	default_eap_type = ttls
+	timer_expire = 60
+	ignore_unknown_eap_types = no
+	max_sessions = ${max_requests}
+
+	# TTLS: the stock settings. ca_path is the PUBLIC trust store: never used for client certificates.
+	tls-config tls-common {
+		private_key_file = /opt/etc/raddb/certs/le/tls.key
+		certificate_file = /opt/etc/raddb/certs/le/tls.crt
+		ca_path = /etc/ssl/certs
+		cipher_list = "DEFAULT"
+		tls_min_version = "1.2"
+		tls_max_version = "1.2"
+		ecdh_curve = ""
+		cache {
+			enable = no
+		}
+	}
+
+	# EAP-TLS: client certificates are verified against the private CA chain ONLY (issuing + root), no ca_path.
+	tls-config tls-client {
+		private_key_file = /opt/etc/raddb/certs/le/tls.key
+		certificate_file = /opt/etc/raddb/certs/le/tls.crt
+		ca_file = /opt/etc/raddb/certs/private-ca/ca-chain.pem
+		check_crl = no
+		cipher_list = "DEFAULT"
+		tls_min_version = "1.2"
+		tls_max_version = "1.2"
+		ecdh_curve = ""
+		# No session resumption: every join goes through the full handshake and the post-auth portal lookup.
+		cache {
+			enable = no
+		}
+	}
+
+	tls {
+		tls = tls-client
+	}
+
+	ttls {
+		tls = tls-common
+		default_eap_type = md5
+		copy_request_to_tunnel = no
+		virtual_server = "inner-tunnel"
+	}
+}

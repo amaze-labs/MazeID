@@ -1,0 +1,19 @@
+# Development database only (Postgres on 127.0.0.1:5434): docker compose -f compose.dev.yaml up -d
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: wifi
+      POSTGRES_PASSWORD: wifi
+      POSTGRES_DB: wifi
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - mazeid-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wifi"]
+      interval: 3s
+      retries: 20
+
+volumes:
+  mazeid-pgdata:

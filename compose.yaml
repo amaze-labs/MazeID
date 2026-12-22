@@ -1,0 +1,38 @@
+# The portal and its Postgres (docs/install.md section 6). FreeRADIUS runs separately (section 4), on a network
+# that can reach the portal's /radius/authorize. Put an HTTPS reverse proxy in front of port 8000 and do not route
+# /radius or /metrics.
+name: mazeid-portal
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: wifi
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      POSTGRES_DB: wifi
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wifi"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  portal:
+    build: . # or `image:` with the one you built and pushed
+    env_file: .env # from docs/example.env
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./wifi-ca:/run/secrets/wifi-ca:ro # issuing.crt issuing.key root.crt (never root.key)
+      - ./signer:/run/secrets/signer:ro # tls.crt (leaf + chain) and tls.key of a public certificate
+    tmpfs:
+      - /tmp # profile signing needs a writable /tmp
+    read_only: true
+    ports:
+      - "127.0.0.1:8000:8000" # only the reverse proxy talks to it
+    restart: unless-stopped
+
+volumes:
+  pgdata:

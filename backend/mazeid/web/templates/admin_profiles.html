@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% set nav = "/admin/profiles" %}
+{% set dialog_open = pending %}
+{% from "ui/primitives.html" import button, badge, field, notice, option_card, stat, panel, page_header, toast_slot with context %}
+{% from "ui/admin.html" import segment_radio, confirm_dialog with context %}
+{% block title %}{{ t("profiles.title") }}{% endblock %}
+{% block topbar_right %}{{ badge(t("profiles.top_badge", version=current.version, mode=t("profiles.mode_" ~ current.security)), "neutral") }}{% endblock %}
+{% block content %}
+{% if pending %}
+{% set imp = pending.impact %}
+{% set lines = [t.plural("profiles.confirm_affected", imp.affected)] %}
+{% if imp.outdated %}{% set _ = lines.append(t.plural("profiles.confirm_refused", imp.outdated)) %}{% endif %}
+{% if imp.to_reinstall %}
+{% set _ = lines.append(t("profiles.confirm_until", date=imp.earliest_deadline | date)) %}
+{% elif not imp.affected %}
+{% set _ = lines.append(t("profiles.confirm_now") if pending.deadline_days == 0 else t("profiles.confirm_until", date=pending.nominal_deadline | date)) %}
+{% endif %}
+{% if pending.server_name_changed %}
+{% set _ = lines.append(t("profiles.confirm_server_name", name=pending.shown_server_name)) %}
+{% if pending.radius_cert.state == "ok" or pending.radius_cert.state == "warn" %}{% set _ = lines.append(t("profiles.confirm_cert_ok", name=pending.shown_server_name)) %}
+{% elif pending.radius_cert.state == "todo" %}{% set _ = lines.append(t("profiles.confirm_cert_unknown")) %}
+{% else %}{% set _ = lines.append(t("profiles.confirm_cert_bad", name=pending.shown_server_name)) %}{% endif %}
+{% endif %}
+{% if pending.notify %}{% set _ = lines.append(t("profiles.confirm_mail")) %}{% endif %}
+{% set _ = lines.append(t("profiles.order_note")) %}
+{{ confirm_dialog(t("profiles.confirm_title"), lines, "/admin/profiles", {"security": pending.security, "hidden": "1" if pending.hidden else "0", "mac_mode": pending.mac_mode, "server_name": pending.shown_server_name, "deadline_days": pending.deadline_days, "base_version": pending.base_version}, t("profiles.confirm_submit"), "/admin/profiles", t("profiles.confirm_text") if imp.affected else "") }}
+{% endif %}
+<div class="ap-pg"{% if pending %} inert{% endif %}>
+{% call page_header(t("nav.admin_label"), t("profiles.title"), t("profiles.sub")) %}{% endcall %}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+<div class="ap-prof">
+  <form method="post" action="/admin/profiles" class="ap-prof-form">
+  {% call panel(t("profiles.mode_title"), t("profiles.mode_note")) %}
+    <div class="ap-bd ap-stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <fieldset class="ap-fs">
+        <legend>{{ t("profiles.mode_label") }}</legend>
+        <div class="ap-opts">
+        {% for m in modes %}{{ option_card(t("profiles.mode_" ~ m), t("profiles.mode_" ~ m ~ "_text"), "security", m, m == selected, t("profiles.tag_current") if m == current.security else "") }}{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="ap-fs">
+        <legend>{{ t("profiles.hidden_label") }}</legend>
+        <div class="ap-opts">
+        {% for v in (false, true) %}{% set k = "on" if v else "off" %}{{ option_card(t("profiles.hidden_" ~ k), t("profiles.hidden_" ~ k ~ "_text"), "hidden", "1" if v else "0", v == selected_hidden, t("profiles.tag_current") if v == current.hidden else "") }}{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="ap-fs">
+        <legend>{{ t("profiles.mac_label") }}</legend>
+        <div class="ap-opts">
+        {% for m in mac_modes %}{{ option_card(t("profiles.mac_" ~ m), t("profiles.mac_" ~ m ~ "_text"), "mac_mode", m, m == selected_mac, t("profiles.tag_current") if m == current.mac_mode else "") }}{% endfor %}
+        </div>
+      </fieldset>
+      <fieldset class="ap-fs">
+        <legend>{{ t("profiles.server_name_label") }}</legend>
+        {{ field(t("profiles.server_name_field"), "server_name", selected_server_name, t("profiles.server_name_hint", current=current_server_name), attrs={"autocomplete": "off", "spellcheck": "false", "autocapitalize": "off", "maxlength": "253", "inputmode": "url", "class": "mono"}) }}
+      </fieldset>
+      <fieldset class="ap-fs" aria-describedby="profiles-deadline-hint">
+        <legend>{{ t("profiles.deadline_label") }}</legend>
+        <div class="sgg ap-seg">
+        {% for d in deadlines %}{{ segment_radio(t("profiles.deadline_" ~ d), "deadline_days", d, d == selected_days) }}{% endfor %}
+        </div>
+        <p class="ap-hint" id="profiles-deadline-hint">{{ t("profiles.deadline_hint") }}</p>
+      </fieldset>
+      {{ notice(t("profiles.order_title"), t("profiles.order_note")) }}
+      <p class="ap-hint">{{ t("profiles.backup_note") }}</p>
+      <div class="ap-form-foot">
+        {{ button(t("common.cancel"), tone="ghost", href="/admin/profiles") }}
+        {{ button(t("profiles.save"), type="submit") }}
+      </div>
+    </div>
+  {% endcall %}
+  </form>
+  <div class="ap-prof-side">
+    <div class="ap-stats2">
+      {{ stat(t("profiles.to_reinstall"), to_reinstall, t("profiles.stat_reinstall_meta")) }}
+      {{ stat(t("profiles.outdated"), outdated, t("profiles.stat_outdated_meta")) }}
+    </div>
+    {% call panel(t("profiles.history"), tn("profiles.versions", history | length)) %}
+      <div class="ap-tw">
+      <table class="ap-table" data-compact>
+        <thead>
+          <tr>
+            <th scope="col" class="num-col">{{ t("profiles.col_version") }}</th>
+            <th scope="col">{{ t("profiles.col_mode") }}</th>
+            <th scope="col">{{ t("profiles.col_date") }}</th>
+            <th scope="col">{{ t("profiles.col_deadline") }}</th>
+            <th scope="col">{{ t("profiles.col_author") }}</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for h in history %}
+        <tr>
+          <td data-label="{{ t("profiles.col_version") }}" class="num-col"><b>{{ h.info.version }}</b></td>
+          <td data-label="{{ t("profiles.col_mode") }}">{{ t("profiles.mode_" ~ h.info.security) }}{% if h.info.hidden %} · {{ t("profiles.hidden_on") }}{% endif %}{% if h.info.mac_mode == "fixed" %} · {{ t("profiles.mac_fixed") }}{% endif %}<br><span class="ap-dim mono">{{ h.info.server_name or configured_server_name }}</span></td>
+          <td data-label="{{ t("profiles.col_date") }}" class="ap-dim" title="{{ h.info.created_at | dt }}">{{ h.info.created_at | short_date(year=True) }}</td>
+          <td data-label="{{ t("profiles.col_deadline") }}">{% if h.info.older_valid_until %}<span title="{{ h.info.older_valid_until | dt }}">{{ h.info.older_valid_until | short_date(year=True) }}</span>{% else %}<span class="ap-dim">-</span>{% endif %}</td>
+          <td data-label="{{ t("profiles.col_author") }}">{% if h.author %}{{ h.author }}{% else %}<span class="ap-dim">{{ t("profiles.initial") }}</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      </div>
+    {% endcall %}
+  </div>
+</div>
+</div>
+{% if saved %}{{ toast_slot(t("profiles.saved")) }}{% elif unchanged %}{{ toast_slot(t("profiles.unchanged"), "neutral") }}{% endif %}
+{% endblock %}

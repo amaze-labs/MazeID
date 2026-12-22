@@ -1,0 +1,16 @@
+{# Guide: the read-only service account and API token for the user and group sync. #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.authentik.intro") }}</p>
+{% call step(1, t("cfg.g.authentik.s1")) %}
+<p class="cg-p">{{ t("cfg.g.authentik.s1_text") }}</p>
+{% endcall %}
+{% call step(2, t("cfg.g.authentik.s2")) %}
+<p class="cg-p">{{ t("cfg.g.authentik.s2_text") }}</p>
+{% set code %}WIFI_AUTHENTIK_URL=https://&lt;identity-provider&gt;
+WIFI_AUTHENTIK_TOKEN=&lt;API token&gt;{% endset %}
+{{ code_block(t("cfg.g.env"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(3, t("cfg.g.authentik.s3")) %}
+<p class="cg-p">{{ t("cfg.g.authentik.s3_text") }}</p>
+{% if g.access_groups %}{{ copy_field(t("cfg.g.authentik.groups"), g.access_groups, action=t("common.copy")) }}{% endif %}
+{% endcall %}

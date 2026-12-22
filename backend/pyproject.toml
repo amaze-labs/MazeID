@@ -1,0 +1,59 @@
+[project]
+name = "mazeid"
+version = "0.1.0"
+license = "AGPL-3.0-only"
+requires-python = ">=3.13"
+dependencies = [
+    "alembic>=1.20.1",
+    "asyncpg>=0.32.0",
+    "authlib>=1.9.5",
+    "cryptography>=46.0.0",
+    "fastapi>=0.162.6",
+    "httpx>=0.28.1",
+    "httpx2>=2.16.0",
+    "itsdangerous>=2.2.0",
+    "jinja2>=3.1.6",
+    "joserfc>=1.8.0",
+    "prometheus-client>=0.26.0",
+    "pydantic-settings>=2.16.3",
+    "python-multipart>=0.0.34",
+    "sqlalchemy[asyncio]>=2.1.8",
+    "tzdata>=2026.6",
+    "uvicorn[standard]>=0.54.0",
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "pytest-asyncio>=1.5.0",
+    "ruff>=0.17.5",
+]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+pythonpath = ["."]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[[tool.mypy.overrides]]
+module = ["authlib.*"]  # Authlib ships no type information
+ignore_missing_imports = true
+
+[tool.mypy]
+files = ["mazeid"]
+python_version = "3.13"
+warn_unused_ignores = true
+warn_redundant_casts = true
+warn_return_any = true
+no_implicit_optional = true
+check_untyped_defs = true
+disallow_incomplete_defs = true
+plugins = ["pydantic.mypy"]

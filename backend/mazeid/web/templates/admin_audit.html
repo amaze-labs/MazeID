@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% set nav = "/admin/audit" %}
+{% from "ui/primitives.html" import badge, button, empty_state, panel, page_header, segment_group, segment with context %}
+{% from "ui/icons.html" import icon %}
+{% from "ui/admin.html" import audit_row %}
+{% block title %}{{ t("nav.audit") }}{% endblock %}
+{% block content %}
+<div class="ap-pg">
+{% call page_header(t("nav.admin_label") ~ " · " ~ t("audit.last_n", n=limit), t("nav.audit"), t("audit.sub", n=limit)) %}
+  {{ button(t("audit.export"), tone="secondary", icon="download", href=csv_url) }}
+{% endcall %}
+{% call panel(t("audit.panel_title"), tn("audit.entries", rows | length)) %}
+<div class="ap-lg-tools">
+  <form class="ap-lg-q" method="get" action="/admin/audit" role="search" aria-label="{{ t("audit.f_label") }}">
+    {% if cat %}<input type="hidden" name="cat" value="{{ cat }}">{% endif %}
+    <label class="ap-se">{{ icon("search", "ico ico-sm") }}<input type="search" name="q" maxlength="40" value="{{ q or "" }}" placeholder="{{ t("audit.f_q_placeholder") }}" aria-label="{{ t("audit.f_q") }}" autocomplete="off"></label>
+  </form>
+  <nav class="ap-lg-cat" aria-label="{{ t("audit.cat_label") }}">
+  {% call segment_group() %}
+    {% set qs = ("&q=" ~ (q | urlencode)) if q else "" %}
+    {{ segment(t("audit.cat_all"), "/admin/audit" ~ (("?q=" ~ (q | urlencode)) if q else ""), not cat) }}
+    {% for c in categories %}{{ segment(t("audit.cat_" ~ c), "/admin/audit?cat=" ~ c ~ qs, cat == c) }}{% endfor %}
+  {% endcall %}
+  </nav>
+</div>
+{% if not rows %}
+<div class="ap-pad">{% if filtered %}{% call empty_state(t("audit.no_match_title"), t("audit.no_match_text")) %}{{ button(t("admin.f_reset"), tone="secondary", href="/admin/audit") }}{% endcall %}{% else %}{% call empty_state(t("audit.empty_title"), t("audit.empty_text")) %}{% endcall %}{% endif %}</div>
+{% else %}
+  {% set ns = namespace(day="") %}
+  <ol class="ap-audit">
+  {% for entry, actor, said, label in rows %}
+    {% set day = entry.at | date %}
+    {% if day != ns.day %}{% set ns.day = day %}<li class="ap-day" role="presentation"><span>{{ entry.at | day_label }}</span></li>{% endif %}
+    {% set verb = entry.action.split(".")[-1] %}
+    {% set tone = "bad" if verb in ["revoke", "archive", "disable", "delete"] else ("ok" if verb in ["create", "renew", "enable"] else "neutral") %}
+    {% set who = actor or t("audit.system") %}
+    {# The badge reads "Revoca"; the action code stays as its tooltip (filters and search use it). #}
+    {% set action_html %}{% if label != entry.action %}<span title="{{ entry.action }}">{{ badge(label, tone) }}</span>{% else %}{{ badge(label, tone) }}{% endif %}{% endset %}
+    {# The row as a sentence (web/audit_text.py), escaped; else the raw detail pairs. #}
+    {% set what_html %}{% if said %}{{ said }}{% else %}{% for k, v in entry.detail.items() %}<span class="pair"><span class="k">{{ k }}</span> <span class="v">{{ v if v is not none else "—" }}</span></span>{% else %}<span class="ap-dim">—</span>{% endfor %}{% endif %}{% endset %}
+    {{ audit_row(entry.at | clock, who[:1] | upper, who, action_html, what_html, entry.target) }}
+  {% endfor %}
+  </ol>
+{% endif %}
+{% endcall %}
+</div>
+{% endblock %}

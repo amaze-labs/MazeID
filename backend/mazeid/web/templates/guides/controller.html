@@ -1,0 +1,23 @@
+{# Guide: read-only controller access (Omada Open API or UniFi API key) and the SSID's security. #}
+{% from "ui/primitives.html" import step, code_block, copy_field %}
+<p class="cg-intro">{{ t("cfg.g.controller.intro") }}</p>
+{% call step(1, t("cfg.g.controller.s1")) %}
+<p class="cg-p">{{ t("cfg.g.controller.s1_text") }}</p>
+{% endcall %}
+{% call step(2, t("cfg.g.controller.s2")) %}
+<p class="cg-p">{{ t("cfg.g.controller.s2_text") }}</p>
+{% set code %}# Omada
+WIFI_OMADA_URL=https://&lt;controller&gt;
+WIFI_OMADA_OMADAC_ID=&lt;omada id&gt;
+WIFI_OMADA_SITE_ID=&lt;site id&gt;
+WIFI_OMADA_CLIENT_ID=&lt;client id&gt;
+WIFI_OMADA_CLIENT_SECRET=&lt;client secret&gt;
+# UniFi
+WIFI_IP_LOOKUP=unifi
+WIFI_UNIFI_URL=https://&lt;console&gt;
+WIFI_UNIFI_API_KEY=&lt;API key&gt;{% endset %}
+{{ code_block(t("cfg.g.env"), code, t("common.copy")) }}
+{% endcall %}
+{% call step(3, t("cfg.g.controller.s3")) %}
+<p class="cg-p">{{ t("cfg.g.controller.s3_text", ssid=g.ssid_name, mode=t(g.profile_mode_key) if g.profile_mode_key else t("common.not_available")) }}</p>
+{% endcall %}

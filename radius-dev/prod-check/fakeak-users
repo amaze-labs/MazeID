@@ -1,0 +1,4 @@
+wifi-test	Cleartext-Password := "test-password"
+	Tunnel-Type := VLAN,
+	Tunnel-Medium-Type := IEEE-802,
+	Tunnel-Private-Group-Id := "80"

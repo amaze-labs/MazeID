@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% set nav = "/devices/new" %}
+{% from "ui/icons.html" import icon, platform_icon %}
+{% from "ui/primitives.html" import button, field, option_card, notice, page_header %}
+{% block title %}{{ t("new.title") }}{% endblock %}
+{% block content %}
+<div class="op-pg">
+{{ page_header(t("new.eyebrow"), t("new.title"), t("new.sub")) }}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+<div class="op-cols">
+  <form method="post" action="/devices" class="op-formcard">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if detected and selected %}
+    <p class="op-det" role="status">{{ icon("check") }}<span>{{ t("new.detected_html", platform=PLATFORM_LABELS[selected]) }}</span></p>
+    {% endif %}
+    {{ field(t("new.name_label"), "name", name, t("new.name_hint"), attrs={"id": "name", "maxlength": 40, "required": True, "autocomplete": "off", "placeholder": t("new.name_placeholder", name=user.first_name or t("new.example_first_name"))}) }}
+    <fieldset class="op-sec">
+      <legend>{{ t("new.type") }}</legend>
+      <div class="op-types">
+        {% for p, label in PLATFORM_LABELS.items() %}
+        {{ option_card(label, t("new.opt_" ~ p.value), "platform", p.value, selected == p, t("new.detected_tag") if detected and selected == p else "", {"required": True}) }}
+        {% endfor %}
+      </div>
+    </fieldset>
+    <div class="op-foot">
+      {{ button(t("new.submit"), icon="download", type="submit") }}
+    </div>
+  </form>
+  <aside class="op-side">
+    <div class="card op-side-card">
+      <h2>{{ t("new.after_title") }}</h2>
+      <dl class="notes">
+        <div><dt>{{ PLATFORM_LABELS[Platform.apple] }}</dt><dd>{{ t("new.after_apple") }}</dd></div>
+        <div><dt>{{ PLATFORM_LABELS[Platform.windows] }}</dt><dd>{{ t("new.after_windows") }}</dd></div>
+        <div><dt>{{ PLATFORM_LABELS[Platform.linux] }}</dt><dd>{{ t("new.after_linux") }}</dd></div>
+        <div><dt>{{ PLATFORM_LABELS[Platform.android] }}</dt><dd>{{ t("new.after_other") }}</dd></div>
+      </dl>
+      {{ notice(t("new.from_device"), tone="warn") }}
+    </div>
+    <div class="card op-side-card">
+      <h2>{{ t("new.other_title") }}</h2>
+      <p>{{ t("new.other_text") }}</p>
+      <div>{{ button(t("new.other_button"), tone="secondary", href="/devices/send") }}</div>
+    </div>
+  </aside>
+</div>
+</div>
+{% endblock %}

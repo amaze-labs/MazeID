@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% set nav = "/admin/sites" %}
+{% set dialog_open = pending %}
+{% from "ui/primitives.html" import button, badge, notice, page_header, toast_slot with context %}
+{% from "ui/admin.html" import site_card with context %}
+{% from "_site_confirm.html" import impact_panel with context %}
+{% block title %}{{ t("nav.sites") }}{% endblock %}
+{% block topbar_right %}{% if ssid %}{{ badge(t("site.top_ssid", ssid=ssid), "neutral") }}{% endif %}{% endblock %}
+{# The Toggle as a form: a submit button drawn as the switch posts to the enable or disable route
+   (the confirmation page follows when the change has consequences). The default site cannot be
+   disabled, so its switch is a disabled one. #}
+{% macro switch(r) %}
+{% if r.enabled and r.is_default %}
+<span class="ap-swf"><span class="lbl">{{ t("site.enabled") }}</span><span class="ap-sw" role="switch" aria-checked="true" aria-disabled="true" aria-label="{{ t("site.enabled") }}"><span class="sw"><i></i></span></span></span>
+{% else %}
+<form class="ap-swf" method="post" action="/admin/sites/{{ r.name }}/{{ "disable" if r.enabled else "enable" }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <span class="lbl">{{ t("site.enabled") if r.enabled else t("site.disabled") }}</span>
+  <button type="submit" class="ap-sw" role="switch" aria-checked="{{ "true" if r.enabled else "false" }}" aria-label="{{ t("site.disable") if r.enabled else t("site.enable") }}"><span class="sw"><i></i></span></button>
+</form>
+{% endif %}
+{% endmacro %}
+{% block content %}
+{% if pending %}{{ impact_panel(pending) }}{% endif %}
+<div class="ap-pg"{% if pending %} inert{% endif %}>
+{% call page_header(t("nav.admin_label"), t("nav.sites"), t("site.list_sub")) %}
+  {{ button(t("site.new_button"), icon="plus", href="/admin/sites/new") }}
+{% endcall %}
+{% if error %}{{ notice(error, tone="bad") }}{% endif %}
+<section class="ap-sites" aria-label="{{ t("nav.sites") }}">
+  {% for e in entries %}
+  {% set r = e.row %}
+  {% set toggle_html %}{{ switch(r) }}{% endset %}
+  {% set tag_html %}{% if default_matters and r.enabled and r.is_default %}{{ badge(t("site.default_badge"), "neutral") }}{% endif %}{% endset %}
+  {% set actions_html %}
+    {{ button(t("site.edit"), tone="ghost", size="sm", href="/admin/sites/" ~ r.name) }}
+    {% if r.enabled %}{{ button(t("site.see_devices") ~ " (" ~ e.devices ~ ")", tone="ghost", size="sm", href=("/admin?site=" ~ r.name) if multisite else "/admin") }}{% endif %}
+    {% if default_matters and r.enabled and not r.is_default %}
+    <form method="post" action="/admin/sites/{{ r.name }}/default" class="ap-inline">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      {{ button(t("site.make_default"), tone="ghost", size="sm", type="submit") }}
+    </form>
+    {% endif %}
+  {% endset %}
+  {% set subnets %}{% for s in r.nas_subnets %}{{ s }}{% if not loop.last %} · {% endif %}{% else %}<span class="ap-dim">{{ t("site.no_subnets") }}</span>{% endfor %}{% endset %}
+  {% call site_card("site-" ~ r.name, r.display, r.name,
+                    [(t("site.col_subnets"), subnets, "mono"), (t("site.col_joins"), e.joins, "num-col"), (t("site.col_seen"), e.devices_seen_24h, "num-col"), (t("site.col_last_access"), (e.last_seen | ago) if e.last_seen else t("common.never"), "")],
+                    toggle_html, actions_html, not r.enabled, tag_html) %}
+    {% if e.problems %}
+    <ul class="ap-sc-problems">
+      <li class="ap-sc-flag">{{ badge(t("site.needs_attention"), "warn") }}</li>
+      {% for p in e.problems %}<li>{{ p }}</li>{% endfor %}
+    </ul>
+    {% endif %}
+  {% endcall %}
+  {% endfor %}
+</section>
+{{ notice(t("site.selection_title"), t("site.selection_text")) }}
+</div>
+{% if saved %}{{ toast_slot(t("site.saved")) }}{% endif %}
+{% endblock %}

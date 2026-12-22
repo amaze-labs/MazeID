@@ -1,0 +1,116 @@
+/* Design tokens (MazeID UI). Light is the default theme; dark follows the system unless the
+   theme cookie forces light or dark (data-theme on <html>, set server-side and by theme.js). */
+:root {
+  --color-ground:#F4F4F5;
+  --color-surface:#FFFFFF;
+  --color-sunken:#F0F0F2;
+  --color-hover:#EEEEF0;
+  --color-line:#E4E4E7;
+  --color-line-strong:#D1D1D6;
+  --color-ink:#0A0A0B;
+  --color-muted:#52525B;
+  --color-faint:#71717A;
+  --color-primary:#0C1118;
+  --color-on-primary:#7FD45C;
+  --color-accent:#2C6E18;
+  --color-accent-text:#2C6E18;
+  --color-accent-soft:#E6F6DF;
+  --color-ok:#15803D;
+  --color-ok-soft:#EAF6EE;
+  --color-warn:#B45309;
+  --color-warn-soft:#FBF1E3;
+  --color-bad:#B91C1C;
+  --color-bad-soft:#FBEAEA;
+  --color-off:#A1A1AA;
+  --color-code-bg:#0B0B0D;
+  --color-code-bar:#151518;
+  --color-code-ink:#E4E4E7;
+  --color-code-dim:#A1A1AA;
+  --radius-sm:6px;
+  --radius-md:12px;
+  --radius-lg:20px;
+  --radius-full:999px;
+  --spacing-1:4px;
+  --spacing-2:8px;
+  --spacing-3:12px;
+  --spacing-4:16px;
+  --spacing-6:24px;
+  --spacing-8:32px;
+  --spacing-12:48px;
+  --font-display:"Geist", system-ui, sans-serif;
+  --font-sans:"Geist", system-ui, sans-serif;
+  --font-mono:"Geist Mono", ui-monospace, monospace;
+  --text-xs:12px;
+  --text-sm:13px;
+  --text-base:15px;
+  --text-lg:18px;
+  --text-xl:24px;
+  --text-2xl:34px;
+  --text-3xl:48px;
+  /* Not in the canvas tokens: plain white for the primary button's top light and text on the
+     destructive fill (6.5:1), the dialog scrim (from the Profili frame; darker in dark mode, where
+     .30 does not dim the page), the code block's button, the sidebar width and the motion curve
+     from the style guide. Only the scrim changes with the theme. */
+  --color-white:#FFFFFF;
+  /* The brand mark: the favicon's own colours, the same in both themes. */
+  --color-mark:#0C1118;
+  --color-on-mark:#7FD45C;
+  --color-scrim:rgba(12,18,15,.30);
+  --color-code-button:rgba(255,255,255,.08);
+  --color-bad-strong:#B91C1C;
+  --color-bad-strong-hover:#991B1B;
+  --size-sidebar:248px;
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-ground:#09090B;
+    --color-surface:#111113;
+    --color-sunken:#0D0D0F;
+    --color-hover:#1A1A1D;
+    --color-line:#232327;
+    --color-line-strong:#35353B;
+    --color-ink:#F4F4F5;
+    --color-muted:#A1A1AA;
+    --color-faint:#7C7C85;
+    --color-primary:#7FD45C;
+    --color-on-primary:#0C1118;
+    --color-accent:#7FD45C;
+    --color-accent-text:#7FD45C;
+    --color-accent-soft:#182A14;
+    --color-ok:#4ADE80;
+    --color-ok-soft:#0F2016;
+    --color-warn:#FBBF24;
+    --color-warn-soft:#2A1F0B;
+    --color-bad:#F87171;
+    --color-bad-soft:#2B1214;
+    --color-off:#52525B;
+  --color-scrim:rgba(0,0,0,.6);
+  }
+}
+
+:root[data-theme="dark"] {
+  --color-ground:#09090B;
+  --color-surface:#111113;
+  --color-sunken:#0D0D0F;
+  --color-hover:#1A1A1D;
+  --color-line:#232327;
+  --color-line-strong:#35353B;
+  --color-ink:#F4F4F5;
+  --color-muted:#A1A1AA;
+  --color-faint:#7C7C85;
+  --color-primary:#7FD45C;
+  --color-on-primary:#0C1118;
+  --color-accent:#7FD45C;
+  --color-accent-text:#7FD45C;
+  --color-accent-soft:#182A14;
+  --color-ok:#4ADE80;
+  --color-ok-soft:#0F2016;
+  --color-warn:#FBBF24;
+  --color-warn-soft:#2A1F0B;
+  --color-bad:#F87171;
+  --color-bad-soft:#2B1214;
+  --color-off:#52525B;
+  --color-scrim:rgba(0,0,0,.6);
+}

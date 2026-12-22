@@ -1,0 +1,22 @@
+{% from "ui/icons.html" import icon %}
+{# Confirmation for a destructive action, no JavaScript: a trigger button opens a popover (centred,
+   with ::backdrop) holding the explanation, "Annulla" and the real form. Escape and a click on the
+   backdrop close it; focus lands on "Annulla". Without popover support the CSS hides the trigger
+   and the popover content shows inline, so the real form stays reachable. The caller's block
+   (if any) goes inside the form, before the confirm button (e.g. the VLAN select). #}
+{% macro confirm(id, trigger, title, text, action, submit, trigger_class="danger", trigger_icon=none, submit_class="danger", cancel=none) %}
+<button type="button" class="{{ trigger_class }} confirm-trigger" popovertarget="{{ id }}">{% if trigger_icon %}{{ icon(trigger_icon) }}{% endif %}{{ trigger }}</button>
+<div id="{{ id }}" class="confirm" popover role="dialog" aria-labelledby="{{ id }}-title" aria-describedby="{{ id }}-text">
+  <h2 id="{{ id }}-title" class="confirm-title">{{ title }}</h2>
+  <p id="{{ id }}-text" class="confirm-text">{{ text }}</p>
+  <form method="post" action="{{ action }}" class="confirm-form">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    {% if next_url %}<input type="hidden" name="next" value="{{ next_url }}">{% endif %}
+    {% if caller %}{{ caller() }}{% endif %}
+    <div class="confirm-actions">
+      <button type="button" class="secondary confirm-cancel" popovertarget="{{ id }}" popovertargetaction="hide" autofocus>{{ cancel or t("common.cancel") }}</button>
+      <button type="submit" class="{{ submit_class }}">{{ submit }}</button>
+    </div>
+  </form>
+</div>
+{% endmacro %}

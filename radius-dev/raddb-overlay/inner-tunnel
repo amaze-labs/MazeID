@@ -1,0 +1,30 @@
+# Inner side of EAP-TTLS (password backup path). Test version: no proxy or cache_wifi.
+# KEEP the EAP guard in your own file: the `tls` EAP method is enabled in the shared eap module, so an
+# inner EAP-TLS inside TTLS would otherwise be able to authenticate a private-CA certificate WITHOUT the outer
+# post-auth portal lookup (a revoked certificate would still join). This server never calls `eap`, and any inner
+# EAP-Message is rejected explicitly.
+server inner-tunnel {
+listen {
+	ipaddr = 127.0.0.1
+	port = 18120
+	type = auth
+}
+authorize {
+	filter_username
+	if (&EAP-Message) {
+		reject
+	}
+	if (!&User-Password) {
+		reject
+	}
+	# test: nothing behind this, so nothing can accept
+	reject
+}
+authenticate {
+}
+post-auth {
+	Post-Auth-Type REJECT {
+		attr_filter.access_reject
+	}
+}
+}

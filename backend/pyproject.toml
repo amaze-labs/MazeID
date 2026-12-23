@@ -17,7 +17,7 @@ dependencies = [
     "prometheus-client>=0.26.0",
     "pydantic-settings>=2.16.3",
     "python-multipart>=0.0.34",
-    "sqlalchemy[asyncio]>=2.1.8",
+    "sqlalchemy[asyncio]>=2.1.10",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.54.0",
 ]

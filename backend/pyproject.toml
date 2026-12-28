@@ -6,9 +6,9 @@ requires-python = ">=3.13"
 dependencies = [
     "alembic>=1.20.1",
     "asyncpg>=0.32.0",
-    "authlib>=1.9.11",
+    "authlib>=1.9.12",
     "cryptography>=51.0.1",
-    "fastapi>=0.168.1",
+    "fastapi>=0.168.3",
     "httpx>=0.29.0",
     "httpx2>=2.18.1",
     "itsdangerous>=2.2.0",
@@ -16,7 +16,7 @@ dependencies = [
     "joserfc>=1.8.0",
     "prometheus-client>=0.27.0",
     "pydantic-settings>=2.16.4",
-    "python-multipart>=0.0.34",
+    "python-multipart>=0.0.37",
     "sqlalchemy[asyncio]>=2.1.10",
     "tzdata>=2026.6",
     "uvicorn[standard]>=0.57.0",
@@ -24,10 +24,10 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "mypy>=2.4.1",
+    "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-asyncio>=1.5.0",
-    "ruff>=0.17.7",
+    "ruff>=0.17.8",
 ]
 
 [tool.pytest.ini_options]
